@@ -12,7 +12,14 @@ import {
 } from '../provider.js';
 import { call } from './alpacaErrors.js';
 import { createAlpacaNewsSource } from './alpacaNews.js';
-import { normalizeAsset, normalizeBar, normalizeSnapshot, rankedSymbols, time } from './alpacaPayloads.js';
+import {
+  normalizeAsset,
+  normalizeBar,
+  normalizeSnapshot,
+  rankedSymbols,
+  time,
+  withoutOldTrade,
+} from './alpacaPayloads.js';
 import { openAlpacaStream, type AlpacaStreamOptions } from './alpacaStream.js';
 
 /** Alpaca feeds: real-time IEX (free), all exchanges (paid), or all exchanges 15 minutes late. */
@@ -50,6 +57,8 @@ const MAX_BARS_PER_SYMBOL = 10_000;
 /** The largest lists the screener returns per request (checked 2026-11-21). */
 const MAX_MOVERS = 50;
 const MAX_MOST_ACTIVE = 100;
+/** Symbols per snapshot request. Alpaca answered 4,000 in one (checked 2026-12-24); half leaves the URL room. */
+const MAX_SNAPSHOT_SYMBOLS = 2_000;
 
 const FEED_LABELS: Record<AlpacaFeed, string> = {
   iex: 'Alpaca IEX',
@@ -82,6 +91,12 @@ export interface AlpacaProviderOptions {
 
 /** Stands in for a request that was skipped because no symbol needed it. */
 const NO_RESULTS: Readonly<Record<string, unknown>> = {};
+
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size),
+  );
+}
 
 /** The adapter plus Alpaca's news, which shares its client and so its rate limit. */
 export type AlpacaProvider = MarketDataProvider & { readonly news: NewsSource };
@@ -128,9 +143,13 @@ export function createAlpacaProvider(options: AlpacaProviderOptions): AlpacaProv
       const stocks = symbols.filter((s) => !isCryptoSymbol(s));
       const crypto = symbols.filter(isCryptoSymbol);
       const [stockMap, cryptoMap] = await Promise.all([
-        stocks.length === 0
-          ? NO_RESULTS
-          : call(() => data.stocks.stockSnapshots({ symbols: stocks.join(','), feed: options.feed })),
+        Promise.all(
+          chunks(stocks, MAX_SNAPSHOT_SYMBOLS).map((part) =>
+            call(() => data.stocks.stockSnapshots({ symbols: part.join(','), feed: options.feed })),
+          ),
+        ).then((parts): Readonly<Record<string, unknown>> =>
+          Object.fromEntries(parts.flatMap(Object.entries)),
+        ),
         crypto.length === 0
           ? NO_RESULTS
           : call(() => data.crypto.cryptoSnapshots({ loc: 'us', symbols: crypto.join(',') })).then(
@@ -139,7 +158,9 @@ export function createAlpacaProvider(options: AlpacaProviderOptions): AlpacaProv
       ]);
       return symbols.flatMap((symbol): ProviderSnapshot[] => {
         const raw: unknown = isCryptoSymbol(symbol) ? cryptoMap[symbol] : stockMap[symbol];
-        return raw === undefined ? [] : [normalizeSnapshot(symbol, raw)];
+        if (raw === undefined) return [];
+        const snapshot = normalizeSnapshot(symbol, raw);
+        return [isCryptoSymbol(symbol) ? withoutOldTrade(snapshot, now()) : snapshot];
       });
     },
 

@@ -6,16 +6,19 @@ import type {
   MarketDataStatus,
   MarketMovers,
   QuoteList,
+  QuoteSummaryList,
+  SparklineList,
 } from '@aperture/shared/marketData';
 import type { FastifyInstance } from 'fastify';
 import { validateRequest } from '../http/validateRequest.js';
 import {
+  AllQuotesQuery,
   DEFAULT_MOVERS_LIMIT,
   HistoryQuery,
   InstrumentParams,
   InstrumentQuery,
   MoversQuery,
-  QuotesQuery,
+  SymbolsQuery,
 } from './marketDataDtos.js';
 import type { MarketDataService } from './marketDataService.js';
 
@@ -49,10 +52,26 @@ export function registerMarketDataRoutes(app: FastifyInstance, marketData: Marke
     (request): Promise<HistoryResult> => marketData.getHistory(request.params.symbol, request.query.range),
   );
 
-  app.get<{ Querystring: QuotesQuery }>(
+  app.get<{ Querystring: SymbolsQuery }>(
     '/quotes',
-    { preHandler: validateRequest({ query: QuotesQuery }) },
+    { preHandler: validateRequest({ query: SymbolsQuery }) },
     async (request): Promise<QuoteList> => ({ quotes: await marketData.getQuotes(request.query.symbols) }),
+  );
+
+  app.get<{ Querystring: AllQuotesQuery }>(
+    '/quotes/all',
+    { preHandler: validateRequest({ query: AllQuotesQuery }) },
+    async (request): Promise<QuoteSummaryList> => ({
+      quotes: await marketData.getAllQuotes(request.query.assetClass),
+    }),
+  );
+
+  app.get<{ Querystring: SymbolsQuery }>(
+    '/sparklines',
+    { preHandler: validateRequest({ query: SymbolsQuery }) },
+    async (request): Promise<SparklineList> => ({
+      sparklines: await marketData.getSparklines(request.query.symbols),
+    }),
   );
 
   app.get<{ Querystring: MoversQuery }>(

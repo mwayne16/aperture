@@ -63,6 +63,31 @@ export interface QuoteList {
   quotes: Quote[];
 }
 
+/** The most symbols one `GET /quotes` or `GET /sparklines` request may ask for. */
+export const MAX_SYMBOLS_PER_REQUEST = 200;
+
+/** The part of a quote that lists of the whole market show. */
+export type QuoteSummary = Pick<Quote, 'symbol' | 'last' | 'change' | 'changePct' | 'volume' | 'status'>;
+
+/**
+ * `GET /quotes/all`: the latest price of every instrument in an asset class, in symbol order. A stock that
+ * hasn't traded in the latest session has no change or volume, since its last ones are from another day.
+ */
+export interface QuoteSummaryList {
+  quotes: QuoteSummary[];
+}
+
+/** One day of closing prices for a small price line, oldest first. Empty when there are none. */
+export interface Sparkline {
+  symbol: string;
+  closes: number[];
+}
+
+/** `GET /sparklines`: one entry per requested symbol, in the order asked. */
+export interface SparklineList {
+  sparklines: Sparkline[];
+}
+
 export interface MarketMovers {
   /** Stocks with the largest percent gain today, best first. */
   gainers: Quote[];

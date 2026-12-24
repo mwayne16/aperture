@@ -43,6 +43,8 @@ describe('without a provider', () => {
       off.getQuotes(['AAPL']),
       off.getHistory('AAPL', '1M'),
       off.getMovers(5),
+      off.getAllQuotes('stock'),
+      off.getSparklines(['AAPL']),
     ]) {
       const error = await rejection(request);
       expect(error.code).toBe('UNAVAILABLE');
@@ -269,6 +271,67 @@ describe('movers', () => {
     now += 60_000;
     await service.getMovers(5);
     expect(provider.calls.getMovers).toEqual([50, 50]);
+  });
+});
+
+describe('quotes for a whole asset class', () => {
+  it('leaves out the change and volume of stocks that did not trade in the latest session', async () => {
+    const friday = Date.parse('2026-11-13T20:59:00Z');
+    provider.snapshots.set('AAPL', snapshot('AAPL', { lastTradeAt: friday }));
+    provider.snapshots.set('AAL', snapshot('AAL', { lastTradeAt: friday - 24 * HOUR, prevClose: 2 }));
+    const quotes = await service.getAllQuotes('stock');
+    expect(quotes.map((q) => [q.symbol, q.last, q.changePct, q.volume])).toEqual([
+      ['AAL', 101, null, null],
+      ['AAPL', 101, 1, 5_000],
+      ['MSFT', null, null, null],
+    ]);
+  });
+
+  it('keeps every crypto value, since crypto has no sessions', async () => {
+    provider.snapshots.set('BTC/USD', snapshot('BTC/USD', { lastTradeAt: NOW - 20 * HOUR }));
+    expect((await service.getAllQuotes('crypto'))[0]).toMatchObject({ symbol: 'BTC/USD', changePct: 1 });
+  });
+
+  it('shares one fetch per asset class for 30 seconds', async () => {
+    await Promise.all([service.getAllQuotes('stock'), service.getAllQuotes('stock')]);
+    await service.getAllQuotes('etf');
+    expect(provider.calls.getSnapshots).toEqual([['AAL', 'AAPL', 'MSFT'], ['SPY']]);
+    now += 30_000;
+    await service.getAllQuotes('stock');
+    expect(provider.calls.getSnapshots).toHaveLength(3);
+  });
+});
+
+describe('sparklines', () => {
+  it('returns the latest session for stocks and the last 24 hours for crypto, in the order asked', async () => {
+    provider.bars.set('AAPL', [
+      bar('2026-11-12T20:00:00Z', 1),
+      bar('2026-11-13T15:00:00Z', 2),
+      bar('2026-11-13T20:00:00Z', 3),
+    ]);
+    provider.bars.set('BTC/USD', [bar('2026-11-13T14:00:00Z', 7), bar('2026-11-14T14:00:00Z', 8)]);
+    expect(await service.getSparklines(['BTC/USD', 'aapl', 'MSFT'])).toEqual([
+      { symbol: 'BTC/USD', closes: [8] },
+      { symbol: 'AAPL', closes: [2, 3] },
+      { symbol: 'MSFT', closes: [] },
+    ]);
+  });
+
+  it('fetches only what is not cached, together in one request', async () => {
+    await service.getSparklines(['AAPL', 'MSFT']);
+    await service.getSparklines(['AAPL', 'AAL', 'SPY']);
+    await service.getSparklines(['SPY', 'AAPL']);
+    expect(provider.calls.getBars.map((call) => call.symbols)).toEqual([
+      ['AAPL', 'MSFT'],
+      ['AAL', 'SPY'],
+    ]);
+  });
+
+  it('asks again after a failure', async () => {
+    provider.failWith = new Error('down');
+    await expect(service.getSparklines(['AAPL', 'MSFT'])).rejects.toThrow('down');
+    provider.failWith = null;
+    await expect(service.getSparklines(['AAPL'])).resolves.toEqual([{ symbol: 'AAPL', closes: [] }]);
   });
 });
 
