@@ -1,20 +1,23 @@
 import { resolveRange } from '@aperture/shared/chartRanges';
 import { searchInstruments } from '@aperture/shared/instrumentSearch';
-import type {
-  AssetClass,
-  ChartRange,
-  FeedChannelStatus,
-  HistoryResult,
-  Instrument,
-  MarketDataStatus,
-  MarketMovers,
-  Quote,
+import {
+  ASSET_CLASSES,
+  type AssetClass,
+  type ChartRange,
+  type FeedChannelStatus,
+  type HistoryResult,
+  type Instrument,
+  type MarketDataStatus,
+  type MarketMovers,
+  type Quote,
+  type QuoteSummary,
+  type Sparkline,
 } from '@aperture/shared/marketData';
 import { normalizeSymbol } from '@aperture/shared/symbols';
 import { ApiHttpError } from '../http/errors.js';
 import { isTruncated, lastSessionBars, sessionDate, toChartBars } from './history.js';
 import type { LiveMarketData } from './liveMarketData.js';
-import { isCryptoSymbol, type MarketDataProvider } from './provider.js';
+import { isCryptoSymbol, type MarketDataProvider, type ProviderBar } from './provider.js';
 import { toQuote } from './quotes.js';
 import { TtlCache } from './ttlCache.js';
 
@@ -28,6 +31,13 @@ const INTRADAY_HISTORY_TTL_MS = 60_000;
 const DAILY_HISTORY_TTL_MS = 15 * 60_000;
 const INTRADAY_RANGES: ReadonlySet<ChartRange> = new Set(['1D', '1W', '1M']);
 const MOVERS_TTL_MS = 60_000;
+/** Whole-market prices cost several requests, so everyone browsing shares one copy. */
+const ALL_QUOTES_TTL_MS = 30_000;
+const SPARKLINE_TTL_MS = 5 * 60_000;
+const SPARKLINE_TIMEFRAME = '15Min';
+/** Far enough back to reach the latest session across a long weekend. */
+const SPARKLINE_LOOKBACK_MS = 5 * 24 * 60 * 60_000;
+const MAX_CACHED_SPARKLINES = 2_000;
 /** Candidates asked for per list, so enough remain after filtering. */
 const MOVER_CANDIDATES = 50;
 /** Sub-dollar shares swing by huge percentages on tiny trades, so they are left out of movers. */
@@ -49,6 +59,15 @@ const IDLE_CHANNEL: FeedChannelStatus = {
   streamed: [],
 };
 
+/** The New York trading day of the newest trade among `quotes`, or null when none has traded. */
+function latestSession(quotes: readonly Quote[]): string | null {
+  const newest = Math.max(...quotes.map((quote) => quote.lastTradeAt ?? -Infinity));
+  return Number.isFinite(newest) ? sessionDate(newest) : null;
+}
+
+const tradedIn = (quote: Quote, session: string) =>
+  quote.lastTradeAt !== null && sessionDate(quote.lastTradeAt) === session;
+
 interface Catalog {
   /** Every instrument, ordered by symbol. */
   all: Instrument[];
@@ -69,6 +88,8 @@ export class MarketDataService {
   private readonly histories: TtlCache<HistoryResult>;
   private readonly movers: TtlCache<MarketMovers>;
   private readonly volumes: TtlCache<ReadonlyMap<string, number>>;
+  private readonly allQuotes: TtlCache<QuoteSummary[]>;
+  private readonly sparklines: TtlCache<number[]>;
 
   constructor(
     provider: MarketDataProvider | null,
@@ -82,6 +103,8 @@ export class MarketDataService {
     this.histories = new TtlCache(MAX_CACHED_HISTORIES, now);
     this.movers = new TtlCache(1, now);
     this.volumes = new TtlCache(20, now);
+    this.allQuotes = new TtlCache(ASSET_CLASSES.length, now);
+    this.sparklines = new TtlCache(MAX_CACHED_SPARKLINES, now);
   }
 
   /** Every instrument, or those of one asset class, ordered by symbol. `limit` caps the list. */
@@ -127,6 +150,66 @@ export class MarketDataService {
     const at = this.now();
     return wanted.map(
       (symbol) => live.get(symbol) ?? toQuote(symbol, bySymbol.get(symbol), provider.delayed, at),
+    );
+  }
+
+  /**
+   * The latest price of every instrument in an asset class, in symbol order, refreshed at most every 30
+   * seconds. Many listed stocks haven't traded for days or months; their change and volume belong to that
+   * old session, so they are left out and never rank beside today's.
+   */
+  async getAllQuotes(assetClass: AssetClass): Promise<QuoteSummary[]> {
+    const provider = this.requireProvider();
+    return await this.allQuotes.get(assetClass, ALL_QUOTES_TTL_MS, async () => {
+      const symbols = (await this.listInstruments(assetClass)).map((instrument) => instrument.symbol);
+      const snapshots = symbols.length === 0 ? [] : await provider.getSnapshots(symbols);
+      const bySymbol = new Map(snapshots.map((s) => [s.symbol, s]));
+      const at = this.now();
+      const quotes = symbols.map((symbol) => toQuote(symbol, bySymbol.get(symbol), provider.delayed, at));
+      const session = assetClass === 'crypto' ? null : latestSession(quotes);
+      return quotes.map((quote) => {
+        const current = session === null || tradedIn(quote, session);
+        return {
+          symbol: quote.symbol,
+          last: quote.last,
+          change: current ? quote.change : null,
+          changePct: current ? quote.changePct : null,
+          volume: current ? quote.volume : null,
+          status: quote.status,
+        };
+      });
+    });
+  }
+
+  /**
+   * One day of closes per symbol, for small price lines, in the order asked. Symbols not in the cache are
+   * fetched together, so a page of price lines costs one request.
+   */
+  async getSparklines(symbols: readonly string[]): Promise<Sparkline[]> {
+    const provider = this.requireProvider();
+    const now = this.now();
+    const missing: string[] = [];
+    // ** Runs after the loop below has collected every symbol that isn't cached.
+    const fetched = Promise.resolve().then(() =>
+      missing.length === 0
+        ? new Map<string, ProviderBar[]>()
+        : provider.getBars({
+            symbols: missing,
+            timeframe: SPARKLINE_TIMEFRAME,
+            start: new Date(now - SPARKLINE_LOOKBACK_MS),
+            end: new Date(now),
+          }),
+    );
+    return await Promise.all(
+      symbols.map(normalizeSymbol).map(async (symbol) => ({
+        symbol,
+        closes: await this.sparklines.get(symbol, SPARKLINE_TTL_MS, () => {
+          missing.push(symbol);
+          return fetched.then((bars) =>
+            lastSessionBars(bars.get(symbol) ?? [], isCryptoSymbol(symbol), now).map((bar) => bar.close),
+          );
+        }),
+      })),
     );
   }
 
@@ -237,14 +320,11 @@ export class MarketDataService {
           toQuote(snapshot.symbol, snapshot, provider.delayed, at),
         ]),
       );
-      const sessions = [...quotes.values()].flatMap((q) =>
-        q.lastTradeAt === null ? [] : [sessionDate(q.lastTradeAt)],
-      );
-      const latestSession = sessions.sort().at(-1);
+      const session = latestSession([...quotes.values()]);
       const tradedToday = (symbol: string): Quote[] => {
         const quote = quotes.get(symbol);
-        if (quote?.last == null || quote.lastTradeAt === null || quote.last < MIN_MOVER_PRICE) return [];
-        return sessionDate(quote.lastTradeAt) === latestSession ? [quote] : [];
+        if (quote?.last == null || quote.last < MIN_MOVER_PRICE || session === null) return [];
+        return tradedIn(quote, session) ? [quote] : [];
       };
       const byChange = (list: readonly string[], direction: 1 | -1) =>
         list

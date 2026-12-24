@@ -35,6 +35,8 @@ export function time(value: unknown): number | null {
 
 /** Alpaca has no fund flag, so funds are recognized by name, e.g. "SPDR S&P 500 ETF Trust" or "Invesco QQQ Trust, Series 1". */
 const FUND_NAME = /\b(ETF|ETN)s?\b|\bTrust,? Series\b/i;
+/** The oldest crypto trade that still counts as a price. */
+const MAX_CRYPTO_TRADE_AGE_MS = 24 * 60 * 60_000;
 
 /**
  * An active asset as an instrument, or null for one the app can't quote: not tradable, listed OTC, or with
@@ -84,6 +86,17 @@ export function normalizeSnapshot(symbol: string, raw: unknown): ProviderSnapsho
     prevClose: price(previous.c),
     volume: size(day.v),
   };
+}
+
+/**
+ * Drops a crypto snapshot's last trade once it is over a day old. Many pairs go months without a trade while
+ * their order book keeps moving, so that price can be several times off, and it must not look current or
+ * fire an alert.
+ */
+export function withoutOldTrade(snapshot: ProviderSnapshot, now: number): ProviderSnapshot {
+  const { lastTradeAt } = snapshot;
+  if (lastTradeAt === null || lastTradeAt >= now - MAX_CRYPTO_TRADE_AGE_MS) return snapshot;
+  return { ...snapshot, last: null, lastTradeAt: null };
 }
 
 /** One bar from the SDK's normalized shape, or null when any value is missing or malformed. */

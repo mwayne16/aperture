@@ -139,6 +139,42 @@ describe('Alpaca adapter: snapshots', () => {
     });
   });
 
+  it('drops the last price of a crypto pair that has not traded for a day, but keeps its bid and ask', async () => {
+    const pair = CRYPTO_SNAPSHOTS.snapshots['BTC/USD'];
+    const traded = (msAgo: number) => ({
+      ...pair,
+      latestTrade: { ...pair.latestTrade, t: new Date(NOW - msAgo).toISOString() },
+    });
+    const day = 24 * 60 * 60_000;
+    const { provider } = setup([
+      {
+        path: '/v1beta3/crypto/us/snapshots',
+        body: { snapshots: { 'BTC/USD': traded(day), 'AVAX/USDT': traded(day + 1) } },
+      },
+    ]);
+    const [recent, old] = await provider.getSnapshots(['BTC/USD', 'AVAX/USDT']);
+    expect(recent).toMatchObject({ last: 91_250.5, lastTradeAt: NOW - day });
+    expect(old).toMatchObject({ last: null, lastTradeAt: null, bid: 91_240, ask: 91_260 });
+  });
+
+  it('splits a long list into requests of 2,000 symbols and joins the answers', async () => {
+    const symbols = Array.from({ length: 2_001 }, (_, i) => `S${String(i)}`);
+    const { provider, requests } = setup([
+      {
+        path: '/v2/stocks/snapshots',
+        respond: ({ url }) => {
+          const asked = (url.searchParams.get('symbols') ?? '').split(',');
+          return new Response(JSON.stringify(Object.fromEntries(asked.map((symbol) => [symbol, {}]))), {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        },
+      },
+    ]);
+    const snapshots = await provider.getSnapshots(symbols);
+    expect(requests).toHaveLength(2);
+    expect(snapshots.map((s) => s.symbol)).toEqual(symbols);
+  });
+
   it('makes no request for a kind of symbol nobody asked for', async () => {
     const { provider, requests } = setup([{ path: '/v1beta3/crypto/us/snapshots', body: CRYPTO_SNAPSHOTS }]);
     await provider.getSnapshots(['BTC/USD']);

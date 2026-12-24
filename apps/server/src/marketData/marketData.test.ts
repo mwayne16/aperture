@@ -1,12 +1,15 @@
 import { mockFetch } from '@alpacahq/alpaca-trade-api/testing';
 import type { ApiErrorBody } from '@aperture/shared/errors';
-import type {
-  HistoryResult,
-  Instrument,
-  InstrumentList,
-  MarketDataStatus,
-  MarketMovers,
-  QuoteList,
+import {
+  MAX_SYMBOLS_PER_REQUEST,
+  type HistoryResult,
+  type Instrument,
+  type InstrumentList,
+  type MarketDataStatus,
+  type MarketMovers,
+  type QuoteList,
+  type QuoteSummaryList,
+  type SparklineList,
 } from '@aperture/shared/marketData';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +18,6 @@ import { createDataSource } from '../db/dataSource.js';
 import { testConfig } from '../test/database.js';
 import { FakeProvider, snapshot } from '../test/fakeProvider.js';
 import { createAlpacaProvider } from './alpaca/alpacaProvider.js';
-import { MAX_QUOTE_SYMBOLS } from './marketDataDtos.js';
 import { ProviderError, type MarketDataProvider } from './provider.js';
 
 // ** Never opened: market data doesn't touch the database.
@@ -123,6 +125,47 @@ describe('GET /instruments/:symbol/history', () => {
   });
 });
 
+describe('GET /quotes/all', () => {
+  it('returns the price of every instrument in one asset class', async () => {
+    const provider = new FakeProvider();
+    provider.snapshots.set('AAPL', snapshot('AAPL'));
+    const all = await get(start(provider), '/quotes/all?assetClass=stock');
+    expect(all.statusCode).toBe(200);
+    expect(all.json<QuoteSummaryList>().quotes).toEqual([
+      { symbol: 'AAL', last: null, change: null, changePct: null, volume: null, status: 'unavailable' },
+      { symbol: 'AAPL', last: 101, change: 1, changePct: 1, volume: 5_000, status: 'live' },
+      { symbol: 'MSFT', last: null, change: null, changePct: null, volume: null, status: 'unavailable' },
+    ]);
+  });
+
+  it('requires a known asset class', async () => {
+    const server = start(new FakeProvider());
+    for (const url of ['/quotes/all', '/quotes/all?assetClass=bond']) {
+      const bad = await get(server, url);
+      expect([bad.statusCode, bad.json<ApiErrorBody>().error.message]).toEqual([
+        400,
+        'Asset class must be stock, etf or crypto.',
+      ]);
+    }
+  });
+});
+
+describe('GET /sparklines', () => {
+  it('returns closes per symbol and checks the list like /quotes', async () => {
+    const provider = new FakeProvider();
+    provider.bars.set('BTC/USD', [
+      { time: Date.now() - 3_600_000, open: 1, high: 2, low: 0.5, close: 1.5, volume: 3 },
+    ]);
+    const server = start(provider);
+    const found = await get(server, '/sparklines?symbols=BTC/USD,ZZZZ');
+    expect(found.json<SparklineList>().sparklines).toEqual([
+      { symbol: 'BTC/USD', closes: [1.5] },
+      { symbol: 'ZZZZ', closes: [] },
+    ]);
+    expect((await get(server, '/sparklines')).statusCode).toBe(400);
+  });
+});
+
 describe('GET /quotes', () => {
   it('accepts a comma-separated list or repeated parameters, crypto included', async () => {
     const provider = new FakeProvider();
@@ -143,7 +186,7 @@ describe('GET /quotes', () => {
 
   it('rejects a missing, oversized or malformed list', async () => {
     const server = start(new FakeProvider());
-    const tooMany = Array.from({ length: MAX_QUOTE_SYMBOLS + 1 }, (_, i) => `S${String(i)}`).join(',');
+    const tooMany = Array.from({ length: MAX_SYMBOLS_PER_REQUEST + 1 }, (_, i) => `S${String(i)}`).join(',');
     const cases: [string, string][] = [
       ['/quotes', 'Symbols must be a comma-separated list.'],
       ['/quotes?symbols=,', 'Enter at least one symbol.'],

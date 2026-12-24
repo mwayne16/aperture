@@ -1,12 +1,16 @@
 import { MAX_SEARCH_LIMIT } from '@aperture/shared/instrumentSearch';
-import { ASSET_CLASSES, CHART_RANGES, type AssetClass, type ChartRange } from '@aperture/shared/marketData';
+import {
+  ASSET_CLASSES,
+  CHART_RANGES,
+  MAX_SYMBOLS_PER_REQUEST,
+  type AssetClass,
+  type ChartRange,
+} from '@aperture/shared/marketData';
 import { symbolProblem, validateSymbol } from '@aperture/shared/symbols';
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
 import { FollowsRule, Omittable } from '../validation/rules.js';
 
-/** The most symbols one quotes request may ask for; Alpaca's snapshot endpoint takes them in one call. */
-export const MAX_QUOTE_SYMBOLS = 200;
 export const DEFAULT_MOVERS_LIMIT = 5;
 const MAX_MOVERS_LIMIT = 50;
 
@@ -20,11 +24,11 @@ function splitSymbols({ value }: { value: unknown }): unknown {
     .filter((s) => s !== '');
 }
 
-function quoteSymbolsProblem(value: unknown): string | null {
+function symbolListProblem(value: unknown): string | null {
   if (!Array.isArray(value)) return 'Symbols must be a comma-separated list.';
   if (value.length === 0) return 'Enter at least one symbol.';
-  if (value.length > MAX_QUOTE_SYMBOLS)
-    return `Ask for at most ${String(MAX_QUOTE_SYMBOLS)} symbols at a time.`;
+  if (value.length > MAX_SYMBOLS_PER_REQUEST)
+    return `Ask for at most ${String(MAX_SYMBOLS_PER_REQUEST)} symbols at a time.`;
   const index = value.findIndex((symbol) => typeof symbol !== 'string' || !validateSymbol(symbol).ok);
   return index === -1 ? null : `Entry ${String(index + 1)} is not a valid symbol.`;
 }
@@ -59,10 +63,16 @@ export class HistoryQuery {
   range!: ChartRange;
 }
 
-export class QuotesQuery {
+/** The symbols of `GET /quotes` and `GET /sparklines`. */
+export class SymbolsQuery {
   @Transform(splitSymbols)
-  @FollowsRule(quoteSymbolsProblem)
+  @FollowsRule(symbolListProblem)
   symbols!: string[];
+}
+
+export class AllQuotesQuery {
+  @IsIn(ASSET_CLASSES, { message: 'Asset class must be stock, etf or crypto.' })
+  assetClass!: AssetClass;
 }
 
 export class MoversQuery {
