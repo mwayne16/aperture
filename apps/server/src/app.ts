@@ -7,6 +7,7 @@ import { AlertMonitor } from './alerts/alertMonitor.js';
 import { AlertService } from './alerts/alertService.js';
 import { marketDataConfigured, marketDataFeed, type AppConfig } from './config/appConfig.js';
 import { registerErrorHandling } from './http/errors.js';
+import { registerOriginPolicy } from './http/origins.js';
 import { LiveMarketData } from './marketData/liveMarketData.js';
 import { registerMarketDataRoutes } from './marketData/marketDataRoutes.js';
 import { MarketDataService } from './marketData/marketDataService.js';
@@ -82,6 +83,7 @@ export function buildApp(
       : false,
   });
   registerErrorHandling(app);
+  registerOriginPolicy(app);
 
   app.get('/health', async (_request, reply) => {
     const up = await databaseReachable(dataSource);

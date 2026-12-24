@@ -237,7 +237,7 @@ describe('realtime validation and limits', () => {
     await start();
     await expect(connect({ origin: 'https://example.com' })).rejects.toThrow('HTTP 403');
     const app = await connect({ origin: 'http://localhost:5173' });
-    const packaged = await connect({ origin: 'file://' });
+    const packaged = await connect({ origin: 'app://aperture' });
     await Promise.all([app.next('status'), packaged.next('status')]);
   });
 
