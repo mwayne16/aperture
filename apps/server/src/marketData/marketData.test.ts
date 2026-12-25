@@ -263,7 +263,7 @@ describe('market data failures', () => {
     expect(response.json<ApiErrorBody>().error).toEqual({
       code: 'UNAVAILABLE',
       message:
-        "Market data isn't set up. Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env, then restart the server.",
+        "Market data isn't set up. Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env, then start the server again (docker compose up -d).",
       details: [],
     });
   });
@@ -272,7 +272,7 @@ describe('market data failures', () => {
     [
       'credentials',
       'Alpaca rejected the API keys.',
-      'Alpaca rejected the API keys. Check ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env, then restart the server.',
+      'Alpaca rejected the API keys. Check ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env, then start the server again (docker compose up -d).',
     ],
     [
       'rate_limited',

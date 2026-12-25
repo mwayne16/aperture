@@ -22,7 +22,7 @@ import { toQuote } from './quotes.js';
 import { TtlCache } from './ttlCache.js';
 
 const NOT_CONFIGURED =
-  "Market data isn't set up. Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env, then restart the server.";
+  "Market data isn't set up. Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env, then start the server again (docker compose up -d).";
 
 /** The instrument list changes at most daily. */
 const INSTRUMENTS_TTL_MS = 24 * 60 * 60_000;

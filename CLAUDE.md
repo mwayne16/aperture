@@ -37,12 +37,13 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   after the early close: dashboard, Discover (7,338 stocks), stock and crypto pages, a watchlist change, a BTC
   alert that fired once, and a server stop and restart. Not yet seen: stock ticks during market hours, a
   real Windows toast.
-- Phase 6 (testing and reliability): **built 2026-12-24 on `feat/reliability`.** The app uses the shared API types.
+- Phase 6 (testing and reliability): **merged 2026-12-24** (PR #13). The app uses the shared API types.
   New tests run the compiled server as its own process and break real PostgreSQL and Redis connections through
   a proxy; what they found is fixed (see "Outages" below). The app contains rendering errors and crashes,
   failed loads recover without a click, and all windows show the same lists. Walked with the real server and
   Alpaca data: database down and frozen, internet cut, server restarted, two windows. In the built app, 124
   price updates a second cost no frames and typing still answered within 40 ms.
+- Phase 7 (packaging): **in progress on `feat/packaging`.** The server runs in Docker next to PostgreSQL and Redis.
 - Track phase status in this section. Update it whenever a phase is approved or completed.
 
 ## Product decisions that override the plan
@@ -53,6 +54,11 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
 - 2026-11-14: **the watchlist holds at most 30 symbols**, the free Alpaca plan's live-stream symbol limit, so
   a full watchlist still streams live. Symbols outside it that need prices (alerts on unwatched symbols,
   an open stock page) fall back to polled snapshots once the 30 stream slots are taken.
+- 2026-12-24: **the server runs in Docker, and the installer holds only the app.** The plan says end users
+  shouldn't need Docker, but the user's goal is to run the server, PostgreSQL and Redis on a Raspberry Pi (no
+  hardware yet) with the desktop app as a client. Until then all three run in Docker on this PC. For the Pi, two
+  things are still missing: a server address setting in the app, which refuses other computers today, and an
+  access key, because the server has no login. Build them once the user has the Pi.
 
 ## Machine constraints (Windows, low C: drive)
 - C: has very little free space. Everything heavy lives on D:.
@@ -248,6 +254,20 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     freezes and restores a connection to the test database or Redis.
   - The Alpaca SDK replaces a connection that stops answering pings (every 10 s, 5 s to answer), e.g. after the
     computer slept. Its pong wait must be shorter than its ping interval.
+- Server in Docker (`apps/server/Dockerfile`, service `server` in `compose.yaml`):
+  - Only one server can run at a time (port 4100, Alpaca's one connection), so the server's `predev` script starts
+    PostgreSQL and Redis and stops the container. `docker compose up -d` brings it back. A check that runs its own
+    server needs `docker compose stop server` first.
+  - `pull_policy: build` rebuilds on every `up` (7 s without changes), so the container never runs old code. It also
+    takes new `.env` values; `docker compose restart` does neither.
+  - The image is built on this PC's processor and copied to the target's, which works because no production
+    package has compiled parts. A package with them needs a different Dockerfile. The arm64 image was tried under
+    emulation on 2026-12-24. A Pi needs a 64-bit system, because the Node image has no 32-bit ARM build.
+  - `.dockerignore` lists what may enter the build, so `.env` can't. The database password goes in as
+    `PGPASSWORD`, because special characters would break a URL.
+  - With the real `.env`, `docker compose config` and `docker inspect aperture-server-1` print the Alpaca keys. Don't
+    run them unfiltered.
+  - CI starts the whole stack after the checks, inside the same job.
 - Lint config: one `eslint.base.js` at the root; each workspace adds its globals and plugins.
 - Shared code: `packages/shared` holds the API contracts and the rules both sides enforce: symbols, alerts,
   the alert engine, chart ranges (`resolveRange`) and the instrument search ranking.

@@ -98,7 +98,8 @@ export function buildApp(
   registerOriginPolicy(app);
   limitRequestTime(app, requestTimeoutMs);
 
-  app.get('/health', async (_request, reply) => {
+  // ** Docker asks every 30 seconds, so these requests stay out of the log.
+  app.get('/health', { logLevel: 'warn' }, async (_request, reply) => {
     const up = await databaseReachable(dataSource);
     const health: HealthResponse = {
       status: up ? 'ok' : 'unavailable',

@@ -5,6 +5,7 @@
   "description": "Aperture backend: market data, watchlist and alerts API.",
   "type": "module",
   "scripts": {
+    "predev": "docker compose up --detach --wait postgres redis && docker compose stop server",
     "dev": "node scripts/dev.mjs",
     "build": "tsc -b tsconfig.build.json",
     "start": "node --env-file-if-exists=../../.env dist/main.js",

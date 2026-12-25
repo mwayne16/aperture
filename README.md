@@ -18,12 +18,13 @@ An npm-workspaces monorepo:
 | `apps/desktop` | The Electron app: the React renderer in `src/`, the Electron main process and preload script in `electron/` |
 | `apps/server` | The Fastify backend: the watchlist and alerts API on PostgreSQL (TypeORM), configuration, request validation, error handling, the market-data provider interface |
 | `packages/shared` | Typed contracts shared by the app and the server, such as the API error shape |
-| `compose.yaml` | PostgreSQL and Redis for local development |
+| `compose.yaml` | Runs the backend, PostgreSQL and Redis in Docker |
 
 ## Prerequisites
 
 - **Node.js 24** and **npm 11** (no pnpm or yarn).
-- **Docker Desktop** for PostgreSQL and Redis. End users of the packaged app will not need Docker.
+- **Docker Desktop**, which runs the backend with PostgreSQL and Redis. The installed app needs it too: the app
+  is only the window, and the backend holds the data and talks to the market-data provider.
 
 ## Setup
 
@@ -50,39 +51,49 @@ Without Alpaca keys the server still runs; only the market-data endpoints answer
 The server refuses to start while a placeholder is left in place and names the variable.
 
 `.env` holds secrets (the database password, market-data API keys). It is git-ignored; never commit it.
-Docker Compose and the server both read it.
+Docker Compose and `npm run dev` both read it.
 
-## Infrastructure (PostgreSQL and Redis)
+## Running the backend
+
+The backend runs in Docker next to PostgreSQL and Redis:
 
 ```bash
-# Start infrastructure
+# Start all three. The first time takes a minute or two, because it builds the backend's image.
 docker compose up -d
 
-# Check service status (both should become "healthy")
+# Check that all three are "healthy"
 docker compose ps
 
-# Follow infrastructure logs
-docker compose logs -f
+# Follow the backend's log
+docker compose logs -f server
 
-# Stop containers without deleting persistent data
+# Stop all three without deleting data
 docker compose down
 
-# Delete containers and persistent volumes
-# WARNING: This permanently deletes data stored in those volumes.
+# WARNING: This also deletes the watchlist, the alerts and their history for good.
 docker compose down -v
 ```
 
-Both services listen on `127.0.0.1` only. PostgreSQL keeps the watchlist and alerts in the `postgres-data`
-volume, so `docker compose down -v` deletes them. Redis holds only caches and transient state, so it keeps
-nothing on disk.
+- **After changing the code or `.env`**, run `docker compose up -d` again. It rebuilds and replaces the backend if
+  anything changed. `docker compose restart` doesn't: it keeps the old code and settings.
+- **After a reboot**, the three start again with Docker Desktop. Turn on "Start Docker Desktop when you sign in" in
+  its settings to have the backend ready by itself.
+- **Data:** PostgreSQL keeps the watchlist and alerts in the `postgres-data` volume. Redis holds only caches, so it
+  keeps nothing on disk.
+- **Access:** all three listen on `127.0.0.1` only. The backend has no login, so don't open its port to a network.
 
 ## Development
 
 ```bash
-# Everything: the backend and the app in Electron. Closing the window stops both.
-# Start PostgreSQL and Redis first (docker compose up -d).
+# Everything: the backend and the app in Electron, from source. Closing the window stops both.
 npm run dev
+
+# Afterwards, start the backend in Docker again
+docker compose up -d
 ```
+
+Only one backend can run at a time: they share a port, and Alpaca allows one connection. So the `dev` commands
+for the backend stop the one in Docker first. They also start PostgreSQL and Redis if needed.
 
 Or one part at a time:
 
@@ -144,6 +155,8 @@ is required before merging into `main`. Inside a workspace, `npm run check` chec
 The server tests start their own throwaway PostgreSQL and Redis containers (the images from `compose.yaml`), so
 **Docker must be running**. They never touch the database or Redis in your `.env`.
 
+CI also builds the backend's image and starts it with PostgreSQL and Redis.
+
 ## HTTP API
 
 The backend listens on `127.0.0.1:4100`. Request and response types live in `packages/shared`. Every
@@ -196,18 +209,23 @@ messages name the variable and never print its value.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `NODE_ENV` | `development` | `development`, `test` or `production` |
-| `SERVER_HOST` | `127.0.0.1` | Address the API binds to; keep loopback unless you need network access |
-| `SERVER_PORT` | `4100` | API port |
+| `SERVER_PORT` | `4100` | API port on this computer |
 | `LOG_LEVEL` | `info` | Pino log level |
-| `DATABASE_URL` | required | PostgreSQL connection URL |
-| `REDIS_URL` | required | Redis connection URL |
 | `MARKET_DATA_PROVIDER` | `alpaca` | Which market-data adapter to use |
 | `ALPACA_DATA_FEED` | `iex` | `iex` (free, IEX exchange only), `sip` (all exchanges, paid) or `delayed_sip` |
 | `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | unset | Alpaca **paper-trading** keys; set both or neither |
 | `POSTGRES_USER`, `POSTGRES_DB` | `aperture` | Database account and name Docker Compose creates |
 | `POSTGRES_PASSWORD` | required | Password for that account; Docker Compose won't start without it |
-| `POSTGRES_PORT`, `REDIS_PORT` | `5432`, `6379` | Host ports for Docker Compose |
+| `POSTGRES_PORT`, `REDIS_PORT` | `5432`, `6379` | Ports of PostgreSQL and Redis on this computer |
+
+These matter only for `npm run dev`. In Docker, `compose.yaml` sets them itself:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | `development`, `test` or `production` |
+| `SERVER_HOST` | `127.0.0.1` | Address the API binds to; keep loopback unless you need network access |
+| `DATABASE_URL` | required | PostgreSQL connection URL |
+| `REDIS_URL` | required | Redis connection URL |
 
 The desktop app looks for the server at `http://127.0.0.1:4100`. If you change `SERVER_PORT`, start the app with
 the environment variable `APERTURE_SERVER_URL` set to the new address. Only addresses on this computer are
@@ -309,6 +327,24 @@ Each part can fail without taking the rest with it, and nothing needs a restart 
   server with a line that says what to do.
 - **Stopping:** Ctrl+C finishes running requests and closes every connection, for at most 8 seconds. A second
   Ctrl+C stops at once. The exit code is 0 after a clean stop and 1 otherwise.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| The app can't reach the server | Check that Docker Desktop is running, then run `docker compose up -d` and `docker compose ps` |
+| The backend isn't healthy or keeps restarting | `docker compose logs --tail 20 server` says why, for example a setting in `.env` that is missing or still a placeholder |
+| "password authentication failed" | PostgreSQL keeps the password from when it first started. Put that one back in `.env`, or set the new one in the database (below), then run `docker compose up -d` |
+| "ports are not available" for port 4100 | Another backend holds the port, usually `npm run dev`. Stop it, then run `docker compose up -d` again |
+| "Another connection is already using these Alpaca keys" | Another backend or program uses the same keys. Stop it; the backend connects by itself within five minutes |
+| A changed setting has no effect | Run `docker compose up -d` rather than restarting the container |
+
+To change the database password and keep the data, set it in the database first, with your own user and database
+names if you changed them:
+
+```bash
+docker compose exec postgres psql -U aperture -d aperture -c "ALTER USER aperture PASSWORD 'the-new-password'"
+```
 
 ## Realtime connection
 
