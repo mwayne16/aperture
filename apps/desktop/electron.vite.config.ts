@@ -44,7 +44,7 @@ export default defineConfig({
     build: {
       // ** A sandboxed preload can't be an ES module, so it is bundled as CommonJS.
       lib: { entry: resolve(root, 'electron/preload.ts'), formats: ['cjs'] },
-      rollupOptions: { output: { entryFileNames: '[name].cjs' } },
+      rolldownOptions: { output: { entryFileNames: '[name].cjs' } },
     },
   },
   renderer: {
@@ -53,6 +53,6 @@ export default defineConfig({
     // ** Workspace packages resolve to their TypeScript source, so the app never waits on a package build.
     resolve: { conditions: ['source', ...defaultClientConditions] },
     server: { port: 5173, strictPort: true },
-    build: { rollupOptions: { input: resolve(root, 'index.html') } },
+    build: { rolldownOptions: { input: resolve(root, 'index.html') } },
   },
 });
