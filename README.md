@@ -132,9 +132,10 @@ npm run db:migrate --workspace @aperture/server
 npm run db:revert --workspace @aperture/server
 ```
 
-Build and try the packaged app:
+### The desktop build
 
 ```bash
+# Build the app the way it ships, and open it
 npm run build --workspace @aperture/desktop
 npm run start --workspace @aperture/desktop
 
@@ -142,6 +143,30 @@ npm run start --workspace @aperture/desktop
 # pop-out window and recovery from a crash, and exit
 npm run smoke --workspace @aperture/desktop
 ```
+
+## The Windows installer
+
+```bash
+# Build apps/desktop/release/Aperture-Setup-<version>.exe. Takes about two minutes.
+npm run installer --workspace @aperture/desktop
+
+# Run the smoke test on the program inside it, without installing it
+npm run smoke:installer --workspace @aperture/desktop
+```
+
+- **What it installs:** only the app, for 64-bit Windows. The backend has to run on the same computer (see
+  [Running the backend](#running-the-backend)); without it, the app opens and says it can't reach the server.
+- **Installing:** it asks who the app is for and where to put it, and needs about 310 MB. It isn't signed, so Windows
+  may show "Windows protected your PC" first. Choose **More info**, then **Run anyway**.
+- **Updating:** there are no automatic updates. Raise `version` in `apps/desktop/package.json`, build the installer
+  again and run it over the old version. Settings are kept.
+- **Uninstalling:** use "Installed apps" in the Windows settings. The app's own settings stay in
+  `%APPDATA%\Aperture`. The watchlist and alerts are in the backend's database, so they stay too.
+- **Settings while developing:** a development run keeps its own settings, so both can be open at once.
+
+The configuration is in `apps/desktop/electron-builder.yml` and the icon in `apps/desktop/build/icon.svg`. The first
+build downloads about 30 MB of tools to `%LOCALAPPDATA%\electron-builder`; set `ELECTRON_BUILDER_CACHE` to put them
+somewhere else.
 
 ## Checks
 

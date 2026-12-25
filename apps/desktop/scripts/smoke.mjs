@@ -1,10 +1,13 @@
 /**
- * Launches the built desktop app (run `npm run build` first) in smoke-test mode against a stand-in for the
- * server, and exits with 0 when the app passed its own checks and reached the server from its real origin
- * over both HTTP and the WebSocket. A stuck app is killed after 30 seconds.
+ * Launches the built desktop app (run `npm run build` first), or the packaged program whose path is given, in
+ * smoke-test mode against a stand-in for the server. Exits with 0 when the app passed its own checks and reached
+ * the server from its real origin over both HTTP and the WebSocket. A stuck app is killed after 30 seconds.
  */
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import electronPath from 'electron';
 import { WebSocketServer } from 'ws';
 
@@ -63,15 +66,18 @@ await new Promise((resolve) => {
   server.listen(0, '127.0.0.1', resolve);
 });
 
+const settingsFolder = mkdtempSync(join(tmpdir(), 'aperture-smoke-'));
 const env = {
   ...process.env,
-  APERTURE_SMOKE_TEST: '1',
+  APERTURE_SMOKE_TEST: settingsFolder,
   APERTURE_SERVER_URL: `http://127.0.0.1:${server.address().port}`,
 };
 // Electron started as plain Node would skip the app entirely.
 delete env.ELECTRON_RUN_AS_NODE;
 
-const child = spawn(electronPath, ['.'], { cwd: new URL('..', import.meta.url), env, stdio: 'inherit' });
+const packagedApp = process.argv[2];
+const [program, args] = packagedApp ? [resolve(packagedApp), []] : [electronPath, ['.']];
+const child = spawn(program, args, { cwd: new URL('..', import.meta.url), env, stdio: 'inherit' });
 
 const timer = setTimeout(() => {
   console.error(`Smoke test timed out after ${TIMEOUT_MS / 1000}s.`);
@@ -96,5 +102,6 @@ child.on('exit', (code) => {
       : 'the open page was not sent',
   ].filter((failure) => failure !== null);
   if (failures.length > 0) console.error(`Server side of the smoke test failed: ${failures.join('; ')}`);
+  rmSync(settingsFolder, { recursive: true, force: true, maxRetries: 5 });
   process.exit(code === 0 && failures.length === 0 ? 0 : 1);
 });

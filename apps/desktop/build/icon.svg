@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The mark from the app's sidebar: Lucide's "aperture" icon (ISC license) on the dark theme's accent color. -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#60a5fa" />
+  <g
+    transform="translate(29 29) scale(8.25)"
+    fill="none"
+    stroke="#0a1424"
+    stroke-width="2.25"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path
+      d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"
+    />
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 {
   "name": "@aperture/server",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Aperture backend: market data, watchlist and alerts API.",
   "type": "module",
   "scripts": {
@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "@alpacahq/alpaca-trade-api": "^5.0.0",
-    "@aperture/shared": "0.0.0",
+    "@aperture/shared": "0.1.0",
     "@fastify/cors": "^11.4.3",
     "@fastify/websocket": "^11.3.7",
     "class-transformer": "^0.5.1",

@@ -35,6 +35,10 @@ if (process.env.APERTURE_SERVER_URL && SERVER_URL === null) {
   console.warn('APERTURE_SERVER_URL must be an http address on this computer. Using the default server.');
 }
 
+/** Turns the smoke test on (see runSmokeTest) and names a folder for its settings, so it can't touch the user's. */
+const SMOKE_TEST_FOLDER = process.env.APERTURE_SMOKE_TEST;
+if (SMOKE_TEST_FOLDER) app.setPath('userData', SMOKE_TEST_FOLDER);
+
 /** Shared by the main window and pop-outs, so a pop-out is never less locked down than its opener. */
 const WINDOW_OPTIONS: BrowserWindowConstructorOptions = {
   width: 1440,
@@ -42,6 +46,8 @@ const WINDOW_OPTIONS: BrowserWindowConstructorOptions = {
   minWidth: 960,
   minHeight: 640,
   title: 'Aperture',
+  // ** Alt shows the menu. Its shortcuts, such as zoom and full screen, work either way.
+  autoHideMenuBar: true,
   backgroundColor: '#0b0f14',
   show: false,
   webPreferences: {
@@ -68,13 +74,27 @@ function serveRenderer(): void {
   });
 }
 
+let mainWindow: BrowserWindow | null = null;
+
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow(WINDOW_OPTIONS);
+  mainWindow = window;
   window.once('ready-to-show', () => {
     window.show();
   });
   void window.loadURL(APP_URL);
   return window;
+}
+
+function bringForward(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore();
+  window.focus();
+}
+
+/** Brings the main window forward, or opens it again when only pop-outs are left. */
+function showMainWindow(): void {
+  if (mainWindow === null || mainWindow.isDestroyed()) createMainWindow();
+  else bringForward(mainWindow);
 }
 
 /**
@@ -202,8 +222,7 @@ function handleNotifications(policy: NotificationPolicy): void {
     const window = BrowserWindow.fromWebContents(event.sender);
     policy.present(request, () => {
       if (!window || window.isDestroyed()) return;
-      if (window.isMinimized()) window.restore();
-      window.focus();
+      bringForward(window);
       window.webContents.send(NOTIFICATION_CLICK_CHANNEL, { id: request.id, symbol: request.symbol });
     });
   });
@@ -248,7 +267,7 @@ const wait = (ms: number) =>
   });
 
 /**
- * `APERTURE_SMOKE_TEST=1` loads the app and checks that the UI rendered without console errors, the
+ * `APERTURE_SMOKE_TEST` loads the app and checks that the UI rendered without console errors, the
  * preload bridge is present, the app connected to the server (scripts/smoke.mjs runs a stand-in for it), a
  * notification request makes the round trip (a repeated one is shown once, the malformed one is refused,
  * and clicking the valid one opens its stock page), a pop-out opens as a second window, and both windows
@@ -296,10 +315,10 @@ function runSmokeTest(window: BrowserWindow, presented: readonly DesktopNotifica
   });
 }
 
-void app.whenReady().then(() => {
+function start(): void {
   serveRenderer();
   hardenContents();
-  if (process.env.APERTURE_SMOKE_TEST === '1') {
+  if (SMOKE_TEST_FOLDER) {
     // ** The smoke test records notifications and clicks them at once instead of showing them.
     const presented: DesktopNotification[] = [];
     handleNotifications({
@@ -319,11 +338,17 @@ void app.whenReady().then(() => {
     createMainWindow();
   }
 
+  app.on('second-instance', showMainWindow);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
   });
-});
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+// ** Starting the installed app again shows the running one, because two would share one settings folder. A
+// development run may overlap with the next, as electron-vite replaces it after every change.
+if (!app.isPackaged || app.requestSingleInstanceLock()) void app.whenReady().then(start);
+else app.quit();

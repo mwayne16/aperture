@@ -1,0 +1,43 @@
+# Packages the built app (out/) as a Windows installer. The server isn't part of it: it runs in Docker.
+
+# The main process uses the same id, so Windows can match notifications to the Start menu shortcut.
+appId: com.aperture.desktop
+productName: Aperture
+# Electron names the settings folder after this (%APPDATA%\Aperture), so a development run keeps its own.
+extraMetadata:
+  productName: Aperture
+
+directories:
+  output: release
+# Vite bundles everything the app needs, so no packages are copied.
+files:
+  - out/**
+  - package.json
+  - '!node_modules/**'
+npmRebuild: false
+# Package the Electron that is already installed instead of downloading it again.
+electronDist: ../../node_modules/electron/dist
+electronLanguages: en-US
+
+# Close the ways to run other code inside the app: as plain Node, with a debugger, or from changed app files.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+win:
+  target: nsis
+  # There is no signing certificate, so Windows warns about an unknown publisher.
+  signExecutable: false
+nsis:
+  artifactName: Aperture-Setup-${version}.${ext}
+  # Lets the user choose the folder, e.g. on another drive.
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  # Both only serve automatic updates, which the app doesn't have.
+  differentialPackage: false
+  packElevateHelper: false
+publish: null
