@@ -1,7 +1,7 @@
 import type { AlertEvent, CreateAlertInput, PriceAlert, UpdateAlertInput } from '@aperture/shared/alerts';
 import { create } from 'zustand';
 import { showToast } from '../../components/ui/toastStore';
-import { isApiError } from '../../data/api';
+import { isApiError, isUnavailable } from '../../data/api';
 import { api } from '../../data/dataLayer';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -9,6 +9,8 @@ type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 interface LoadOptions {
   /** Start a new request even if a load is in flight, e.g. after the server data was reset. */
   force?: boolean;
+  /** Keep the current status until the answer arrives, e.g. for an automatic retry. */
+  quiet?: boolean;
 }
 
 /** Max trigger events kept in memory for the log. */
@@ -25,6 +27,7 @@ export const MAX_ALERT_EVENTS = 50;
  * - setEnabled and remove are optimistic with rollback + error toast on failure. Their promises
  *   always resolve. When the same switch is flipped again before the server answers, only the
  *   newest request decides the outcome.
+ * - A write that fails because the server gave no answer also loads the alerts again.
  * - applyServerUpdate merges an alert pushed by the backend; it ignores updates whose updatedAt is
  *   older than the stored one, and ignores ids it doesn't know about unless loaded.
  * - recordEvent keeps events newest-first, unique by event id, capped at MAX_ALERT_EVENTS.
@@ -163,6 +166,11 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
     set({ ...patch, alerts: visibleAlerts(next) });
   }
 
+  /** A write without an answer may still have been saved, so the server's copy is read again. */
+  function reloadAfter(error: unknown): void {
+    if (isUnavailable(error)) void get().load({ force: true, quiet: true });
+  }
+
   /** Drops an alert the server no longer has. */
   function forget(id: string): void {
     const s = get();
@@ -185,7 +193,9 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
     deletedIds: [],
     inflightLoad: null,
 
-    load({ force = false } = {}) {
+    load({ force = false, quiet = false } = {}) {
+      // ** Also when joining a quiet load, so Retry always shows that it is working.
+      if (!quiet) set({ status: 'loading', error: null });
       const inflight = get().inflightLoad;
       if (inflight && !force) return inflight;
       // ** The request starts on a microtask so `inflightLoad` is set before any outcome can be
@@ -214,14 +224,19 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
           if (get().inflightLoad === promise)
             set({ status: 'error', error: LOAD_FAILED, inflightLoad: null });
         });
-      set({ inflightLoad: promise, status: 'loading', error: null, deletedIds: [] });
+      set({ inflightLoad: promise, deletedIds: [] });
       return promise;
     },
 
     async create(input) {
-      const alert = await api.createAlert(input);
-      commit({ confirmed: upsert(get().confirmed, alert) });
-      return alert;
+      try {
+        const alert = await api.createAlert(input);
+        commit({ confirmed: upsert(get().confirmed, alert) });
+        return alert;
+      } catch (error) {
+        reloadAfter(error);
+        throw error;
+      }
     },
 
     async update(id, input) {
@@ -231,6 +246,7 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
         return alert;
       } catch (error) {
         if (isNotFound(error)) forget(id);
+        reloadAfter(error);
         throw error;
       }
     },
@@ -267,6 +283,7 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
           title: `Couldn't ${enabled ? 'enable' : 'disable'} the ${shown.symbol} alert`,
           description: errorMessage(error, 'Something went wrong. Try again.'),
         });
+        reloadAfter(error);
       }
     },
 
@@ -290,6 +307,7 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
           title: `Couldn't delete the ${target.symbol} alert`,
           description: errorMessage(error, 'Something went wrong. Try again.'),
         });
+        reloadAfter(error);
       }
     },
 

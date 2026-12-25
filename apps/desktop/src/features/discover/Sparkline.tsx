@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { cx } from '../../components/ui/cx';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
+import { useRetryOnRecovery } from '../../data/recovery';
 import { EMPTY_VALUE } from '../../lib/format';
 import { SPARKLINE_TTL_MS, sparklineCache } from './sparklineCache';
 import { seriesDirection, sparklineGeometry } from './sparklinePath';
@@ -48,7 +48,7 @@ function useSparklineData(symbol: string, enabled: boolean): SparklineView {
       clearTimeout(refresh);
     };
   }, [symbol, enabled, round, reload]);
-  useRetryOnReconnect(settled?.view.status === 'unavailable', reload);
+  useRetryOnRecovery(settled?.view.status === 'unavailable', reload);
 
   if (settled?.symbol === symbol) return settled.view;
   const cached = sparklineCache.peek(symbol);

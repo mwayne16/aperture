@@ -1,7 +1,7 @@
 import type { NewsItem } from '@aperture/shared/news';
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
-import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
+import { useRetryOnRecovery } from '../../data/recovery';
 import { api } from '../../data/dataLayer';
 
 export type NewsView =
@@ -53,7 +53,7 @@ export function useNews(symbol: string): { view: NewsView; retry: () => void } {
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
   }, []);
-  useRetryOnReconnect(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
+  useRetryOnRecovery(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
 
   return { view: settled?.requestKey === requestKey ? settled.view : LOADING, retry };
 }

@@ -49,12 +49,18 @@ export function StatusBar() {
           {nextRetryAt !== null && <span className="num">{` · ${formatRetry(nextRetryAt, now)}`}</span>}
         </span>
         {view.dataNote && (
-          <span className="shell-statusbar__item shell-statusbar__item--shrink is-warning">
+          <span
+            className="shell-statusbar__item shell-statusbar__item--shrink is-warning"
+            title={view.dataNote.description}
+          >
             {view.dataNote.description}
           </span>
         )}
         {connection.error && (
-          <span className="shell-statusbar__item shell-statusbar__item--shrink is-warning" title={connection.error}>
+          <span
+            className="shell-statusbar__item shell-statusbar__item--shrink is-warning"
+            title={connection.error}
+          >
             {connection.error}
           </span>
         )}

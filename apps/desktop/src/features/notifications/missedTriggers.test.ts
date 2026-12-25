@@ -55,10 +55,10 @@ it('leaves everything as it was when the server is away, and catches up later', 
   rememberTrigger(trigger('e1', 1));
   const list = vi.spyOn(api, 'listAlertEvents');
   list.mockRejectedValueOnce(new ApiError('UNAVAILABLE', 'Away.', 503));
-  await syncTriggers();
+  expect(await syncTriggers()).toBe(false);
   expect(inbox()).toEqual([]);
   list.mockResolvedValueOnce([trigger('e2', 2)]);
-  await syncTriggers();
+  expect(await syncTriggers()).toBe(true);
   expect(inbox()).toEqual(['alert:e2']);
 });
 

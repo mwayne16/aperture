@@ -5,7 +5,7 @@ import { INITIAL_CONNECTION, useConnectionStore } from '../data/connectionStore'
 import { api } from '../data/dataLayer';
 import { useAlertStore } from '../features/alerts/alertStore';
 import { useWatchlistStore } from '../features/watchlists/watchlistStore';
-import { startServerSync } from './serverSync';
+import { RETRY_INTERVAL_MS, startServerSync } from './serverSync';
 
 const setState = (state: ConnectionState) => {
   useConnectionStore.getState().setConnection({ ...INITIAL_CONNECTION, state });
@@ -56,4 +56,65 @@ it('loads again on the first connection when the app started before the server',
   await vi.waitFor(() => {
     expect(useAlertStore.getState().status).toBe('ready');
   });
+});
+
+it("keeps trying while the server is connected but can't read its database, without showing a loading state", async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const down = [
+      vi.spyOn(api, 'getWatchlist').mockRejectedValue(offline()),
+      vi.spyOn(api, 'listAlerts').mockRejectedValue(offline()),
+      vi.spyOn(api, 'listAlertEvents').mockRejectedValue(offline()),
+    ];
+    const failed = () => {
+      expect(useWatchlistStore.getState().status).toBe('error');
+      expect(useAlertStore.getState().status).toBe('error');
+    };
+    setState('connected');
+    stop = startServerSync();
+    await vi.waitFor(failed);
+
+    const shown: string[] = [];
+    const unwatch = useWatchlistStore.subscribe(({ status }) => shown.push(status));
+    vi.advanceTimersByTime(RETRY_INTERVAL_MS);
+    await vi.waitFor(() => {
+      for (const request of down) expect(request).toHaveBeenCalledTimes(2);
+      failed();
+    });
+
+    for (const request of down) request.mockRestore();
+    const listEvents = vi.spyOn(api, 'listAlertEvents');
+    vi.advanceTimersByTime(RETRY_INTERVAL_MS);
+    await vi.waitFor(() => {
+      expect(useWatchlistStore.getState().status).toBe('ready');
+      expect(useAlertStore.getState().status).toBe('ready');
+    });
+    unwatch();
+    expect(shown).not.toContain('loading');
+    expect(listEvents).toHaveBeenCalledOnce();
+
+    // ** Nothing is asked for again once everything has loaded.
+    await listEvents.mock.results[0]?.value;
+    const getWatchlist = vi.spyOn(api, 'getWatchlist');
+    vi.advanceTimersByTime(RETRY_INTERVAL_MS);
+    expect(getWatchlist).not.toHaveBeenCalled();
+    expect(listEvents).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('leaves retrying to the reconnect while the server is away', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const getWatchlist = vi.spyOn(api, 'getWatchlist').mockRejectedValue(offline());
+    stop = startServerSync();
+    await vi.waitFor(() => {
+      expect(useWatchlistStore.getState().status).toBe('error');
+    });
+    vi.advanceTimersByTime(3 * RETRY_INTERVAL_MS);
+    expect(getWatchlist).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

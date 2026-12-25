@@ -1,7 +1,7 @@
 import type { Watchlist } from '@aperture/shared/watchlist';
 import { create } from 'zustand';
 import { showToast } from '../../components/ui/toastStore';
-import { isApiError } from '../../data/api';
+import { isApiError, isUnavailable } from '../../data/api';
 import { api } from '../../data/dataLayer';
 import { normalizeSymbol } from '@aperture/shared/symbols';
 import { checkWatchlistSymbol, isPermutation, reinsertAt, undoReorder } from './watchlistRules';
@@ -11,6 +11,8 @@ type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 interface LoadOptions {
   /** Start a new request even if a load is in flight, e.g. after the server data was reset. */
   force?: boolean;
+  /** Keep the current status until the answer arrives, e.g. for an automatic retry. */
+  quiet?: boolean;
 }
 
 /**
@@ -20,6 +22,7 @@ interface LoadOptions {
  * - load() never rejects: a failure sets status 'error' and `error`. A call while a load is in flight
  *   returns that load instead of starting another. load({ force: true }) always starts a new request,
  *   and the result of the load it replaces is ignored.
+ * - A write that fails because the server gave no answer also loads the watchlist again.
  * - addSymbol rejects with ApiError so forms can show the message inline. Adding a symbol that is
  *   already being added joins that request.
  * - removeSymbol and reorder are optimistic: the UI updates immediately; on failure the previous
@@ -74,6 +77,11 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
     }
   }
 
+  /** A write without an answer may still have been saved, so the server's copy is read again. */
+  function reloadAfter(error: unknown): void {
+    if (isUnavailable(error)) void get().load({ force: true, quiet: true });
+  }
+
   async function sendAdd(symbol: string): Promise<void> {
     pendingWrites += 1;
     let server: Watchlist;
@@ -81,6 +89,7 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
       server = await api.addSymbol(symbol);
     } catch (error) {
       pendingWrites -= 1;
+      reloadAfter(error);
       throw error;
     }
     settle(server, (symbols) => (symbols.includes(symbol) ? symbols : [...symbols, symbol]));
@@ -91,12 +100,13 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
     error: null,
     watchlist: null,
 
-    load({ force = false } = {}) {
+    load({ force = false, quiet = false } = {}) {
+      // ** Also when joining a quiet load, so Retry always shows that it is working.
+      if (!quiet) set({ status: 'loading', error: null });
       if (inFlightLoad && !force) return inFlightLoad;
       loadSeq += 1;
       const seq = loadSeq;
       const isCurrent = () => seq === loadSeq;
-      set({ status: 'loading', error: null });
       const request = (async () => {
         // ** Yield first, so `inFlightLoad` points at this load before it can finish.
         await Promise.resolve();
@@ -136,6 +146,7 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
         if (alreadyGone(error)) return;
         updateSymbols((symbols) => reinsertAt(symbols, normalized, index, (a, b) => a === b));
         showToast({ tone: 'error', title: `Couldn't remove ${normalized}`, description: messageOf(error) });
+        reloadAfter(error);
       }
     },
 
@@ -160,6 +171,7 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
         pendingWrites -= 1;
         updateSymbols((current) => undoReorder(current, attempted, previous));
         showToast({ tone: 'error', title: "Couldn't reorder symbols", description: messageOf(error) });
+        reloadAfter(error);
       }
     },
   };

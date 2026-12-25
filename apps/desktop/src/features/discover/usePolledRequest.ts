@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { isApiError } from '../../data/api';
-import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
+import { useRetryOnRecovery } from '../../data/recovery';
 
 export type RequestView<T> =
   | { status: 'loading' }
@@ -84,7 +84,7 @@ export function usePolledRequest<T>(
   }, []);
 
   const current = outcome?.key === key ? outcome : null;
-  useRetryOnReconnect(current?.error != null, retry);
+  useRetryOnRecovery(current?.error != null, retry);
   if (current?.data !== undefined) {
     return {
       view: {

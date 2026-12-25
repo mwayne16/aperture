@@ -92,6 +92,21 @@ describe('load', () => {
   });
 });
 
+it('shows a change the server saved without managing to answer', async () => {
+  await loaded();
+  const [first = ''] = SEED;
+  const remove = api.removeSymbol.bind(api);
+  vi.spyOn(api, 'removeSymbol').mockImplementation(async (symbol) => {
+    await remove(symbol);
+    throw new ApiError('UNAVAILABLE', 'The Aperture server took too long to answer.', 503);
+  });
+  await state().removeSymbol(first);
+  expect(toastTitles()).toEqual([`Couldn't remove ${first}`]);
+  await vi.waitFor(() => {
+    expect(symbols()).toEqual(SEED.slice(1));
+  });
+});
+
 describe('addSymbol', () => {
   it('adds a normalized symbol and keeps the server copy', async () => {
     await loaded();
@@ -108,7 +123,10 @@ describe('addSymbol', () => {
     const bad = await caught(state().addSymbol('TOOLONG'));
     expect(isApiError(bad) && bad.code).toBe('VALIDATION_ERROR');
 
-    const full = Array.from({ length: MAX_WATCHLIST_SYMBOLS }, (_, i) => `Z${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
+    const full = Array.from(
+      { length: MAX_WATCHLIST_SYMBOLS },
+      (_, i) => `Z${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`,
+    );
     useWatchlistStore.setState({ watchlist: { symbols: full, updatedAt: '' } });
     const overflow = await caught(state().addSymbol('JPM'));
     expect(isApiError(overflow) && overflow.message).toMatch(/full/);
@@ -153,7 +171,9 @@ describe('removeSymbol', () => {
 
   it('treats a symbol the server already dropped as removed', async () => {
     await loaded();
-    vi.spyOn(api, 'removeSymbol').mockRejectedValueOnce(new ApiError('NOT_FOUND', 'Not in the watchlist.', 404));
+    vi.spyOn(api, 'removeSymbol').mockRejectedValueOnce(
+      new ApiError('NOT_FOUND', 'Not in the watchlist.', 404),
+    );
     await state().removeSymbol('AMD');
     expect(symbols()).not.toContain('AMD');
     expect(toastTitles()).toEqual([]);
