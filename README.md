@@ -4,9 +4,10 @@ A desktop app for **monitoring and analysing** US stocks, ETFs and crypto: a wat
 prices, charts, price alerts and market news. Aperture never places orders or executes trades; Buy and
 Sell on alerts are labels only.
 
-The user interface currently runs on clearly labelled **simulated data**. The backend already serves real
-market data and news from Alpaca (see [Market data](#market-data) and [News](#news)); the app switches to
-them once it talks to the backend (see [`stock-app-plan.md`](stock-app-plan.md)).
+The app shows real market data and news from Alpaca, served by its own backend (see
+[Market data](#market-data) and [News](#news)). A separate demo mode runs on simulated data that is labelled
+as such everywhere; the app never falls back to it by itself. The full spec is
+[`stock-app-plan.md`](stock-app-plan.md).
 
 ## Repository layout
 
@@ -78,15 +79,29 @@ nothing on disk.
 ## Development
 
 ```bash
+# Everything: the backend and the app in Electron. Closing the window stops both.
+# Start PostgreSQL and Redis first (docker compose up -d).
+npm run dev
+```
+
+Or one part at a time:
+
+```bash
+# The backend at http://127.0.0.1:4100 (try GET /health), restarting on changes
+npm run dev --workspace @aperture/server
+
 # The app in Electron, with hot reload
 npm run dev:electron --workspace @aperture/desktop
 
-# The app in a browser at http://localhost:5173 (handy for quick UI work)
+# The app in a browser at http://localhost:5173. This opens no window of its own.
 npm run dev --workspace @aperture/desktop
 
-# The backend at http://127.0.0.1:4100 (try GET /health), restarting on changes
-npm run dev --workspace @aperture/server
+# The demo in a browser: simulated data, no backend needed
+npm run dev:demo --workspace @aperture/desktop
 ```
+
+The app can start before the backend: it says it can't reach the server and fills in by itself once it can.
+The backend's `dev` command reads `.env` when it starts, so restart it after changing that file.
 
 The backend applies pending database migrations when it starts. If PostgreSQL isn't reachable yet it retries
 for about 30 seconds, then stops with the reason.
@@ -112,7 +127,8 @@ Build and try the packaged app:
 npm run build --workspace @aperture/desktop
 npm run start --workspace @aperture/desktop
 
-# Launch the build, check that the UI, the preload bridge and a pop-out window work, and exit
+# Launch the build against a stand-in server, check the UI, the server connection, notifications and a
+# pop-out window, and exit
 npm run smoke --workspace @aperture/desktop
 ```
 
@@ -132,7 +148,7 @@ The server tests start their own throwaway PostgreSQL and Redis containers (the 
 
 The backend listens on `127.0.0.1:4100`. Request and response types live in `packages/shared`. Every
 error uses one shape, `{ "error": { "code", "message", "details": [{ "field", "message" }] } }`, with
-the codes `VALIDATION_ERROR` (400), `FORBIDDEN` (403, e.g. a web page opening the realtime connection),
+the codes `VALIDATION_ERROR` (400), `FORBIDDEN` (403, a web page other than the app),
 `NOT_FOUND` (404), `CONFLICT` (409), `PROVIDER_ERROR` (502, the market-data provider failed or rejected the
 keys), `UNAVAILABLE` (503, e.g. the database is down or market data isn't configured) and `INTERNAL` (500). Unknown fields and query parameters are rejected.
 
@@ -153,6 +169,8 @@ keys), `UNAVAILABLE` (503, e.g. the database is down or market data isn't config
 | `GET /instruments/:symbol` | One instrument; 404 if the provider doesn't list it |
 | `GET /instruments/:symbol/history?range=1M` | Chart bars for `1D`, `1W`, `1M`, `3M`, `6M`, `YTD`, `1Y`, `5Y`, `10Y` or `ALL` |
 | `GET /quotes?symbols=AAPL,BTC/USD` | `{ quotes }` in the order asked, up to 200 symbols; unknown ones are `unavailable` |
+| `GET /quotes/all?assetClass=stock` | `{ quotes }` for every stock, ETF or crypto pair: last price, change and volume. Refreshed every 30 seconds |
+| `GET /sparklines?symbols=AAPL,MSFT` | `{ sparklines }`: the latest day's 15-minute closes, up to 200 symbols |
 | `GET /movers?limit=5` | Today's top stock gainers, losers and most active, with quotes (`limit` up to 50) |
 | `GET /market-data/status` | Each live connection's state, reconnect attempt and last error, and which symbols are polled; 200 even without keys |
 | `GET /news?limit=10` | The curated feed: stories about the watchlist, then top market stories, each with a `reason`; `limit` up to 25 |
@@ -191,11 +209,17 @@ messages name the variable and never print its value.
 | `POSTGRES_PASSWORD` | required | Password for that account; Docker Compose won't start without it |
 | `POSTGRES_PORT`, `REDIS_PORT` | `5432`, `6379` | Host ports for Docker Compose |
 
+The desktop app looks for the server at `http://127.0.0.1:4100`. If you change `SERVER_PORT`, start the app with
+the environment variable `APERTURE_SERVER_URL` set to the new address. Only addresses on this computer are
+accepted.
+
 ## Security notes
 
 - The renderer runs sandboxed with context isolation and no Node.js access. It reaches the desktop only
   through a small typed preload bridge, may only show the app itself, and opens web links in the system
   browser. The packaged app sets a strict Content Security Policy.
+- Only the app may use the backend from a browser engine. Every HTTP request and realtime connection that
+  carries another web page's origin is refused, because browsers let any page call `localhost`.
 - API keys live only in the server's environment. They never reach the renderer, and the server's logs
   redact them.
 
@@ -205,10 +229,10 @@ In the desktop app, an alert that fires while Aperture isn't the window in front
 notification; clicking it brings Aperture forward on that stock's page and marks the trigger read. While
 Aperture is in front, the in-app toast shows instead. Turn them off under Settings → Notifications.
 
-The app shows each trigger once. Until the app switches to the server's live data, triggers come from the
-simulated feed and their notifications say "Simulated".
+The app shows each trigger once, however many windows are open. Alerts that fired while the app was closed are
+added to the notification inbox the next time it starts.
 
-On Windows, a development build (`npm run dev`) can only show notifications once Electron is pinned to the
+On Windows, a development build (`npm run dev:electron`) can only show notifications once Electron is pinned to the
 Start menu: right-click `node_modules\electron\dist\electron.exe` and choose **Pin to Start**. The installed
 app doesn't need this.
 
@@ -244,6 +268,9 @@ How the server uses the free plan:
   close. Crypto pairs keep updating their bid/ask around the clock, so they stay live.
 - Chart history on the free IEX feed starts on 2020-07-27 (SIP: 2016; crypto: 2021). Longer ranges are
   marked as cut short.
+- Many crypto pairs trade rarely on Alpaca. A last trade more than 24 hours old isn't shown as a price and
+  can't fire an alert.
+- The app knows the NYSE's regular holidays and early closes by rule. A one-off closure isn't known.
 - Movers list ordinary stocks and ETFs priced at $1 or more that traded in the latest session, ordered by the
   change shown. Warrants, units, rights and listings without a current price are left out.
 
@@ -251,8 +278,7 @@ Live prices:
 
 - The server keeps one stream connection for stocks and ETFs and one for crypto, each opened when it first
   has symbols. The watchlist always streams (it holds at most 30 symbols, the per-connection limit); spare
-  room goes to symbols of enabled alerts. Once the app talks to the server over its live connection, an open
-  stock page will get spare room ahead of alerts.
+  room goes to the open stock page, then to symbols of enabled alerts.
 - Symbols that don't fit, or whose connection is down, are polled: one batched snapshot request every 15
   seconds. Streamed symbols also get a snapshot once a minute for the day's volume, range and previous close.
 - A symbol counts as streamed only after Alpaca confirms the subscription; anything Alpaca refuses stays

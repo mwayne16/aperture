@@ -27,14 +27,17 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   Not yet seen with real data: stock ticks during market hours, and whether trades plus quotes for 30
   symbols fit the stream's cap. The check found four problems, fixed on `fix/live-data-findings`: movers
   full of warrants and stale prices, history floors, quotes "live" after the close, and crypto news (none).
-- Phase 4 (real-time updates and alerting): **in progress, split into three PRs.**
+- Phase 4 (real-time updates and alerting): **merged 2026-11-21** in three PRs.
   (1) Server-side alert evaluation with the trigger history table and `GET /alerts/events`: **merged
   2026-11-20** (PR #8). (2) The realtime WebSocket (`/realtime`): typed contracts, coalesced quote batches,
   status, alert events, validated messages, focus and viewed symbols in live demand, recovery by snapshot
   on subscribe: **merged 2026-11-21** (PR #9), plus fixes from the first real Alpaca data (PR #10).
-  (3) Native desktop notifications through the Electron bridge: built 2026-11-21 on
-  `feat/desktop-notifications`. With it, Phase 4 is built; the app still runs on its simulated data layer
-  until frontend integration (Phase 5) switches it to the server's HTTP API and `/realtime`.
+  (3) Native desktop notifications through the Electron bridge: PR #11.
+- Phase 5 (frontend integration): **built 2026-12-24 on `feat/live-data-client`.** The app runs on the server's
+  HTTP API and `/realtime`; simulation is a separate demo mode. Walked against real Alpaca data on Dec 24
+  after the early close: dashboard, Discover (7,338 stocks), stock and crypto pages, a watchlist change, a BTC
+  alert that fired once, and a server stop and restart. Not yet seen: stock ticks during market hours, a
+  real Windows toast. Follow-up: replace the app's copies of the API types with the shared ones.
 - Track phase status in this section. Update it whenever a phase is approved or completed.
 
 ## Product decisions that override the plan
@@ -61,7 +64,8 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
 ## Repository
 - Remote: https://github.com/mwayne16/aperture (private). The local folder is still named `aperture-client`.
 - **Monorepo** with npm workspaces from Phase 1: `apps/desktop` (Electron + React), `apps/server` (Fastify),
-  `packages/shared` (typed HTTP/WebSocket contracts). Chosen so client and API share types and change atomically.
+  `packages/shared` (typed HTTP/WebSocket contracts). `npm run dev` at the root starts the server and the Electron
+  app together (`concurrently`, which also stops one when the other ends). Chosen so client and API share types and change atomically.
 - `main` is protected on GitHub (2026-11-14): merging needs the CI check "Typecheck, lint, knip, test and build
   (all workspaces)" to pass. Branch protection matches that job name exactly, so don't rename or split the job.
   Work happens on `feat/*` branches. PRs so far merged by rebase once CI passed, each at the user's request;
@@ -192,13 +196,20 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     250 ms, one quote per symbol. Status is broadcast only when it changes (ignoring `lastPollAt`).
   - The hub (`realtimeHub.ts`) depends on `RealtimeSources` functions, not on the live service, so it runs
     without market data (status says `configured: false`) and tests can drive it directly.
-  - Safety: connections from other web pages are refused in `preValidation` (403 `FORBIDDEN`, a new error
-    code) because browsers let any page open a WebSocket to localhost. Allowed origins: the dev renderer
-    (`http://localhost:5173`, `http://127.0.0.1:5173`), the packaged app (`file://`), and no Origin header
-    (non-browser clients). Messages over 16 KB close with 1009, a 21st connection gets 1013, a connection
-    that misses a 30-second ping or buffers over 1 MB is terminated (the app reconnects and resubscribes).
-  - The packaged app's `file://` origin is assumed from Chromium's behavior; verify it once the app's
-    client connects (frontend integration).
+  - Safety: other web pages are refused (see the origin policy below). Messages over 16 KB close with 1009, a
+    21st connection gets 1013, a connection that misses a 30-second ping or buffers over 1 MB is terminated
+    (the app reconnects and resubscribes).
+- Origin policy (`http/origins.ts`): one allowlist for HTTP and the WebSocket, because browsers let any page call
+  localhost. Allowed: the dev renderer (`http://localhost:5173`, `http://127.0.0.1:5173`), the packaged app
+  (`app://aperture`) and requests without an Origin (non-browser clients); the rest get 403 `FORBIDDEN`. The
+  check is a `preParsing` hook: refusing a WebSocket in `onRequest`, before its plugin sees it, left the
+  connection open and hung the server's close. `@fastify/cors` (official) answers preflights.
+- Whole-market data for Discover: `GET /quotes/all?assetClass=` (cached 30 s; no change or volume for stocks that
+  didn't trade in the latest session) and `GET /sparklines` (15-minute closes, cached 5 minutes).
+- Crypto trades over 24 hours old are dropped (`withoutOldTrade` in `alpacaPayloads.ts`): 39 of 73 pairs hadn't traded in
+  a day, and AVAX/USDT showed a 19-month-old price as live, +324%, which could also have fired an alert.
+- `scripts/dev.mjs` reads `.env` itself. Node's `--env-file` makes watch mode follow the repo root, so every git
+  command restarted the server.
 - Redis (`redis/redisConnection.ts`, official `redis` 6.x client): only caches live there (news for now), so
   the server runs without it. `disableOfflineQueue` makes commands fail at once while it is down, and
   `RedisNewsCache` falls back to memory. An `error` listener is required (unhandled errors crash the process).
@@ -210,8 +221,8 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   the alert engine, chart ranges (`resolveRange`) and the instrument search ranking.
   Each export has a `source` condition pointing at its TypeScript, which the desktop app resolves
   (`customConditions` and Vite `resolve.conditions`), so it never needs the package built. The server
-  resolves `dist` through its project reference. The app keeps its own copies of the API types until it
-  talks to the backend; `domain/contracts.test.ts` fails typecheck when they drift.
+  resolves `dist` through its project reference. The app still keeps its own copies of the API types;
+  `domain/contracts.test.ts` fails typecheck when they drift.
 - Persistence (verified at runtime 2026-11-14 with TypeORM 1.1.3, pg 8.23, Postgres 18.7):
   - Entities and migrations are listed explicitly in `db/dataSource.ts`, never found by glob.
     `synchronize` stays off everywhere. The server runs pending migrations at startup.
@@ -257,18 +268,32 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     inbox entry read and opens `#/symbol/...`. Shown notifications are held (max 20) so their click handlers
     survive garbage collection.
   - The feed (`notificationFeed.ts`) notifies once per new trigger (not re-deliveries, not connection
-    changes); simulated triggers are titled "Simulated · ...". Setting `desktopNotifications`, on by default.
+    changes), and the main process shows an id once even when several windows ask; simulated triggers are titled "Simulated · ...". Setting `desktopNotifications`, on by default.
   - Windows needs an App User Model ID matching a Start Menu shortcut: dev runs use `process.execPath` (pin
     `node_modules\electron\dist\electron.exe` to Start to see them); the packaged app uses
     `com.aperture.desktop`, so the installer (packaging, Phase 7) must create its shortcut with that id.
   - The smoke test checks the round trip in a built app (`APERTURE_SMOKE_TEST=1` swaps in a recorder that
-    clicks at once): a malformed request is refused and the valid one opens `#/symbol/MSFT`.
+    clicks at once): a malformed request is refused and the valid one opens `#/symbol/MSFT`. It also runs a
+    stand-in server and checks that HTTP and the WebSocket arrive from `app://aperture`.
 - `domain/`: the app's copies of the API types (`types.ts`), checked by `contracts.test.ts`. The alert engine,
   chart ranges and search ranking live in `packages/shared`.
 - `lib/`: formatting and small utilities.
-- `data/api.ts` and `data/realtime.ts`: **interfaces** that mirror the future HTTP API and WebSocket client.
-  `data/mock/` implements them with clearly labeled simulated data. In Phase 5 the mocks are replaced
-  by real clients and the UI stays as it is.
+- `data/api.ts` and `data/realtime.ts`: the interfaces the UI uses. `data/live/` implements them on the server's HTTP
+  API and `/realtime`; `data/mock/` implements them with labeled simulated data. `data/dataSource.ts` picks once,
+  at build time: `SIMULATED` is true only in demo mode (`vite --mode demo`) and tests. A failing server is shown
+  as an error and never replaced with simulated data. The bundler drops the mocks from the production build.
+- Live client rules:
+  - "Connected" starts at the server's first `status` message; the client then resubscribes and resends focus.
+    Before the first success it stays `connecting`, so starting ahead of the server isn't logged as an outage.
+    Retries back off from 1 s to 30 s; a drop marks quotes stale.
+  - After a reconnect, `app/serverSync.ts` reloads the watchlist, alerts and trigger history, and failed requests
+    retry themselves (`useRetryOnReconnect`). Triggers missed while closed go to the inbox (`missedTriggers.ts`).
+  - Pages poll at the server's own cache pace, and charts and price lines reload when their data expires.
+- The packaged app is served from `app://aperture` (`electron/rendererFiles.ts`), not `file://`, whose origin is
+  `null` like any sandboxed page's. `APERTURE_SERVER_URL` (loopback only) changes the server address.
+- Discover renders only the rows near the view (`useVisibleRows`, fixed 48 px rows); lists up to 100 render whole.
+- Prices below 1 print with 4, 6 or 8 decimals (`priceDecimals`), so coins worth a fraction of a cent don't read as 0.
+- US holidays and early closes are computed from the NYSE's rules (`shell/marketCalendar.ts`); one-off closures aren't.
 - `data/dataLayer.ts` defines the `api`/`realtime` singletons and `startDataLayer`. Hooks live in
   `quoteStore.ts`, `connectionStore.ts` and `simulationStore.ts`; import them from there.
 - `components/ui/`: design-system primitives. `features/<area>/`: feature UI. `styles/`: tokens and global CSS.
