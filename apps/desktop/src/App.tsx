@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Redirect, Route, Router, Switch, useLocation, useRoute } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
+import { AppCrash, PageCrash } from './app/Crash';
 import { NotFoundPage } from './app/NotFoundPage';
 import { paths, routes } from './app/routes';
 import { useAppStartup } from './app/useAppStartup';
 import { useGlobalShortcuts } from './app/useGlobalShortcuts';
 import { useQuoteSubscriptions } from './app/useQuoteSubscriptions';
 import { SIMULATED } from './data/dataSource';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastViewport } from './components/ui/ToastViewport';
 import { AlertDialogHost } from './features/alerts/AlertDialogHost';
 import { AlertNotifications } from './features/alerts/AlertNotifications';
@@ -26,9 +28,11 @@ import './app/layout.css';
 /** The app with hash routing, so page links keep working when the desktop build loads from a file. */
 export function App() {
   return (
-    <Router hook={useHashLocation}>
-      <AppShell />
-    </Router>
+    <ErrorBoundary fallback={() => <AppCrash />}>
+      <Router hook={useHashLocation}>
+        <AppShell />
+      </Router>
+    </ErrorBoundary>
   );
 }
 
@@ -48,7 +52,9 @@ function AppShell() {
     return (
       <div className="shell shell--window">
         <main ref={contentRef} className="shell__content">
-          <Route path={routes.symbolWindow} component={StockPage} />
+          <PageBoundary>
+            <Route path={routes.symbolWindow} component={StockPage} />
+          </PageBoundary>
         </main>
         <Overlays />
       </div>
@@ -64,7 +70,9 @@ function AppShell() {
         <TopBar />
       </header>
       <main ref={contentRef} className="shell__content">
-        <Pages />
+        <PageBoundary>
+          <Pages />
+        </PageBoundary>
       </main>
       <footer className="shell__status">
         <StatusBar />
@@ -83,6 +91,16 @@ function Overlays() {
       <AlertNotifications />
       <ToastViewport />
     </div>
+  );
+}
+
+/** Contains a page's rendering error, so the navigation still works. Opening another page clears it. */
+function PageBoundary({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  return (
+    <ErrorBoundary resetKey={location} fallback={(retry) => <PageCrash onRetry={retry} />}>
+      {children}
+    </ErrorBoundary>
   );
 }
 

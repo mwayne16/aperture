@@ -3,6 +3,7 @@ import { ChartCandlestick, RotateCw, TriangleAlert } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { SegmentedControl, type SegmentedOption } from '../../components/ui/SegmentedControl';
 import { Spinner } from '../../components/ui/Spinner';
 import { describeTimeframe } from '@aperture/shared/chartRanges';
@@ -159,10 +160,32 @@ function ChartBody({ symbol, range, chartStyle, view, retry, note }: ChartBodyPr
           />
         )}
         {view.status === 'ready' && view.result.bars.length > 0 && (
-          <LiveChart symbol={symbol} range={range} result={view.result} chartStyle={chartStyle} />
+          <ErrorBoundary
+            resetKey={`${range}|${chartStyle}`}
+            fallback={(redraw) => <ChartCrash onRetry={redraw} />}
+          >
+            <LiveChart symbol={symbol} range={range} result={view.result} chartStyle={chartStyle} />
+          </ErrorBoundary>
         )}
       </div>
     </>
+  );
+}
+
+/** Shown when the chart library fails on this history; the rest of the page keeps working. */
+function ChartCrash({ onRetry }: { onRetry: () => void }) {
+  return (
+    <EmptyState
+      compact
+      icon={<TriangleAlert />}
+      title="Couldn't draw this chart"
+      description="The price history loaded, but showing it failed. Try again, or pick another range."
+      action={
+        <Button size="sm" icon={<RotateCw />} onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    />
   );
 }
 
