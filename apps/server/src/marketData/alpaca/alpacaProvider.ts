@@ -37,11 +37,14 @@ const HISTORY_START: Record<AlpacaFeed, number> = {
 };
 const CRYPTO_HISTORY_START = Date.UTC(2021, 0, 1);
 
-/** The free plan's limits (checked 2026-11-14). Paid plans raise them; the adapter never needs more. */
+/**
+ * The free plan's limits. Paid plans raise them; the adapter never needs more. Alpaca's documentation speaks of 30
+ * streamed symbols, but its streams count a symbol's trades and quotes separately (measured 2026-12-24).
+ */
 function freePlanLimits(feed: AlpacaFeed): ProviderLimits {
   return {
     requestsPerMinute: 200,
-    streamSymbolsPerConnection: { stocks: 30, crypto: 30 },
+    streamSubscriptionsPerConnection: { stocks: 30, crypto: 30 },
     streamConnections: 1,
     historyStartMs: { stocks: HISTORY_START[feed], crypto: CRYPTO_HISTORY_START },
   };

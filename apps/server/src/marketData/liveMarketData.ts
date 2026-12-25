@@ -9,6 +9,7 @@ import {
   type MarketStream,
   type StreamChannel,
   type StreamStatus,
+  type Subscriptions,
 } from './provider.js';
 import { toQuote } from './quotes.js';
 import { planSubscriptions, type Demand, type SubscriptionPlan } from './streamPlan.js';
@@ -39,12 +40,12 @@ type PriceListener = (update: PriceUpdate) => void;
 interface Channel {
   status: StreamStatus;
   lastMessageAt: number | null;
-  /** Symbols the provider confirmed. Only these count as streamed. */
-  confirmed: Set<string>;
+  /** What the provider confirmed. Only these symbols count as streamed. */
+  confirmed: Subscriptions;
   recovery: ReturnType<typeof setTimeout> | null;
 }
 
-const EMPTY_PLAN: SubscriptionPlan = { streamed: { stocks: [], crypto: [] }, polled: [] };
+const nothing = (): Subscriptions => ({ trades: [], quotes: [] });
 
 function idle(channel: StreamChannel): StreamStatus {
   return { channel, state: 'idle', reconnectAttempt: 0, error: null, retryable: true };
@@ -67,11 +68,13 @@ export class LiveMarketData {
   private readonly now: () => number;
   private readonly state = new MarketState();
   private readonly channels: Record<StreamChannel, Channel> = {
-    stocks: { status: idle('stocks'), lastMessageAt: null, confirmed: new Set(), recovery: null },
-    crypto: { status: idle('crypto'), lastMessageAt: null, confirmed: new Set(), recovery: null },
+    stocks: { status: idle('stocks'), lastMessageAt: null, confirmed: nothing(), recovery: null },
+    crypto: { status: idle('crypto'), lastMessageAt: null, confirmed: nothing(), recovery: null },
   };
   private stream: MarketStream | null = null;
-  private plan: SubscriptionPlan = EMPTY_PLAN;
+  private plan: SubscriptionPlan = { streamed: { stocks: nothing(), crypto: nothing() }, polled: [] };
+  /** Symbols whose page is open: the only place that shows bid and ask. */
+  private openPages = new Set<string>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling: Promise<void> | null = null;
   /** Poll rounds asked for; a running round repeats until it has covered the latest request. */
@@ -110,8 +113,8 @@ export class LiveMarketData {
       onStatus: (status) => {
         this.statusChanged(status);
       },
-      onSubscribed: (channel, symbols) => {
-        this.channels[channel].confirmed = new Set(symbols);
+      onSubscribed: (channel, confirmed) => {
+        this.channels[channel].confirmed = confirmed;
         this.publishStatus();
       },
     });
@@ -205,9 +208,10 @@ export class LiveMarketData {
       try {
         const demand = await this.options.demand();
         if (this.stopped) return;
-        this.plan = planSubscriptions(demand, this.provider.limits.streamSymbolsPerConnection);
+        this.plan = planSubscriptions(demand, this.provider.limits.streamSubscriptionsPerConnection);
+        this.openPages = new Set(demand.focus);
         this.state.track(this.tracked());
-        this.stream?.setSymbols(this.plan.streamed);
+        this.stream?.setSubscriptions(this.plan.streamed);
         // ** New symbols need a baseline (previous close, day range) before they can be served.
         await this.poll();
       } catch {
@@ -233,11 +237,16 @@ export class LiveMarketData {
     return this.polling;
   }
 
-  /** One snapshot request for every tracked symbol that is due: unstreamed ones always, streamed ones once a minute. */
+  /**
+   * One snapshot request for every tracked symbol that is due. Streamed symbols are due once a minute. The rest are
+   * due every round, and so is an open page whose bid and ask aren't streamed.
+   */
   private async pollOnce(): Promise<void> {
     const now = this.now();
     const due = this.tracked().filter((symbol) => {
       if (!this.isStreamed(symbol)) return true;
+      if (this.openPages.has(symbol) && !this.channelOf(symbol).confirmed.quotes.includes(symbol))
+        return true;
       const baselineAt = this.state.get(symbol)?.baselineAt ?? null;
       return baselineAt === null || now - baselineAt >= BASELINE_MAX_AGE_MS;
     });
@@ -295,7 +304,7 @@ export class LiveMarketData {
     }
     if (previous.state === 'connected') {
       // ** Symbols on a dropped connection are polled until it is back, so their prices stay current.
-      channel.confirmed = new Set();
+      channel.confirmed = nothing();
       void this.poll();
     }
     if (status.state === 'reconnecting' || status.state === 'disconnected') {
@@ -358,16 +367,21 @@ export class LiveMarketData {
   }
 
   private received(symbol: string): void {
-    this.channels[isCryptoSymbol(symbol) ? 'crypto' : 'stocks'].lastMessageAt = this.now();
+    this.channelOf(symbol).lastMessageAt = this.now();
+  }
+
+  private channelOf(symbol: string): Channel {
+    return this.channels[isCryptoSymbol(symbol) ? 'crypto' : 'stocks'];
   }
 
   private isStreamed(symbol: string): boolean {
-    const channel = this.channels[isCryptoSymbol(symbol) ? 'crypto' : 'stocks'];
-    return channel.status.state === 'connected' && channel.confirmed.has(symbol);
+    const channel = this.channelOf(symbol);
+    return channel.status.state === 'connected' && channel.confirmed.trades.includes(symbol);
   }
 
   private tracked(): string[] {
-    return [...this.plan.streamed.stocks, ...this.plan.streamed.crypto, ...this.plan.polled];
+    const { stocks, crypto } = this.plan.streamed;
+    return [...stocks.trades, ...crypto.trades, ...this.plan.polled];
   }
 
   private channelStatus(name: StreamChannel): FeedChannelStatus {
@@ -377,7 +391,7 @@ export class LiveMarketData {
       reconnectAttempt: channel.status.reconnectAttempt,
       error: channel.status.error,
       lastMessageAt: channel.lastMessageAt,
-      streamed: channel.status.state === 'connected' ? [...channel.confirmed] : [],
+      streamed: channel.status.state === 'connected' ? [...channel.confirmed.trades] : [],
     };
   }
 }

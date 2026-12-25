@@ -1,7 +1,16 @@
 import { mockFetch } from '@alpacahq/alpaca-trade-api/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAlpacaStream } from '../../test/fakeAlpacaStream.js';
-import type { LiveQuote, LiveTrade, MarketStream, StreamChannel, StreamStatus } from '../provider.js';
+import type {
+  LiveQuote,
+  LiveTrade,
+  MarketDataProvider,
+  MarketStream,
+  StreamChannel,
+  StreamStatus,
+  Subscriptions,
+} from '../provider.js';
+import { planSubscriptions } from '../streamPlan.js';
 import { createAlpacaProvider } from './alpacaProvider.js';
 
 const KEY_ID = 'PKSTREAMTEST00000000';
@@ -10,14 +19,15 @@ const AT = new Date('2026-11-16T15:30:00.123Z');
 
 let stocks: FakeAlpacaStream;
 let crypto: FakeAlpacaStream;
+let provider: MarketDataProvider;
 let stream: MarketStream;
 let statuses: StreamStatus[];
 let trades: LiveTrade[];
 let quotes: LiveQuote[];
-let confirmed: { channel: StreamChannel; symbols: string[] }[];
+let confirmed: ({ channel: StreamChannel } & Subscriptions)[];
 
 function open(maxAttempts = 2, keepAlive: { pingMs?: number; pongMs?: number } = {}): MarketStream {
-  const provider = createAlpacaProvider({
+  provider = createAlpacaProvider({
     keyId: KEY_ID,
     secret: SECRET,
     feed: 'iex',
@@ -29,11 +39,16 @@ function open(maxAttempts = 2, keepAlive: { pingMs?: number; pongMs?: number } =
     onTrade: (trade) => trades.push(trade),
     onQuote: (quote) => quotes.push(quote),
     onStatus: (status) => statuses.push(status),
-    onSubscribed: (channel, symbols) => confirmed.push({ channel, symbols }),
+    onSubscribed: (channel, subscriptions) => confirmed.push({ channel, ...subscriptions }),
   });
   return stream;
 }
 
+/** Trades and quotes for each of these symbols. */
+const both = (stocks: string[], crypto: string[] = []): Record<StreamChannel, Subscriptions> => ({
+  stocks: { trades: stocks, quotes: stocks },
+  crypto: { trades: crypto, quotes: crypto },
+});
 const states = (channel: StreamChannel) => statuses.filter((s) => s.channel === channel).map((s) => s.state);
 const lastStatus = (channel: StreamChannel) => statuses.filter((s) => s.channel === channel).at(-1);
 
@@ -52,9 +67,13 @@ afterEach(async () => {
 
 describe('Alpaca stream: connecting', () => {
   it('connects a channel on its first symbols, signs in, and confirms what Alpaca acknowledged', async () => {
-    open().setSymbols({ stocks: ['AAPL', 'MSFT'], crypto: [] });
+    open().setSubscriptions(both(['AAPL', 'MSFT']));
     await vi.waitFor(() => {
-      expect(confirmed).toContainEqual({ channel: 'stocks', symbols: ['AAPL', 'MSFT'] });
+      expect(confirmed).toContainEqual({
+        channel: 'stocks',
+        trades: ['AAPL', 'MSFT'],
+        quotes: ['AAPL', 'MSFT'],
+      });
     });
     expect(stocks.received[0]).toEqual({ action: 'auth', key: KEY_ID, secret: SECRET });
     expect(stocks.received[1]).toEqual({
@@ -68,13 +87,17 @@ describe('Alpaca stream: connecting', () => {
   });
 
   it('sends only the difference when the symbols change', async () => {
-    open().setSymbols({ stocks: ['AAPL', 'MSFT'], crypto: [] });
+    open().setSubscriptions(both(['AAPL', 'MSFT']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('connected');
     });
-    stream.setSymbols({ stocks: ['MSFT', 'NVDA'], crypto: ['BTC/USD'] });
+    stream.setSubscriptions(both(['MSFT', 'NVDA'], ['BTC/USD']));
     await vi.waitFor(() => {
-      expect(confirmed).toContainEqual({ channel: 'stocks', symbols: ['MSFT', 'NVDA'] });
+      expect(confirmed).toContainEqual({
+        channel: 'stocks',
+        trades: ['MSFT', 'NVDA'],
+        quotes: ['MSFT', 'NVDA'],
+      });
     });
     expect(stocks.received.slice(2)).toEqual([
       { action: 'unsubscribe', trades: ['AAPL'] },
@@ -83,31 +106,69 @@ describe('Alpaca stream: connecting', () => {
       { action: 'subscribe', quotes: ['NVDA'] },
     ]);
     await vi.waitFor(() => {
-      expect(confirmed).toContainEqual({ channel: 'crypto', symbols: ['BTC/USD'] });
+      expect(confirmed).toContainEqual({ channel: 'crypto', trades: ['BTC/USD'], quotes: ['BTC/USD'] });
     });
   });
 
-  it('confirms only what Alpaca accepted and reports why when it refuses symbols over the limit', async () => {
-    stocks.symbolLimit = 2;
-    open().setSymbols({ stocks: ['AAPL', 'MSFT'], crypto: [] });
+  it('streams a full watchlist within the limit of the free plan', async () => {
+    stocks.subscriptionLimit = 30;
+    const watchlist = Array.from({ length: 30 }, (_, i) => `S${String(i)}`);
+    open();
+    const plan = planSubscriptions(
+      { watchlist, focus: ['S0'], alerts: ['AAPL'], viewed: ['MSFT'] },
+      provider.limits.streamSubscriptionsPerConnection,
+    );
+    stream.setSubscriptions(plan.streamed);
     await vi.waitFor(() => {
-      expect(confirmed.at(-1)?.symbols).toEqual(['AAPL', 'MSFT']);
+      expect(confirmed).toEqual([{ channel: 'stocks', trades: watchlist, quotes: [] }]);
     });
-    stream.setSymbols({ stocks: ['AAPL', 'MSFT', 'NVDA'], crypto: [] });
+    expect(lastStatus('stocks')).toMatchObject({ state: 'connected', error: null });
+  });
+
+  it('streams bid and ask for some symbols only, and swaps them within the limit', async () => {
+    stocks.subscriptionLimit = 3;
+    open().setSubscriptions({ ...both([]), stocks: { trades: ['AAPL', 'MSFT'], quotes: ['AAPL'] } });
+    await vi.waitFor(() => {
+      expect(confirmed.at(-1)).toEqual({ channel: 'stocks', trades: ['AAPL', 'MSFT'], quotes: ['AAPL'] });
+    });
+    stream.setSubscriptions({ ...both([]), stocks: { trades: ['AAPL', 'NVDA'], quotes: ['NVDA'] } });
+    await vi.waitFor(() => {
+      expect(confirmed.at(-1)).toEqual({ channel: 'stocks', trades: ['AAPL', 'NVDA'], quotes: ['NVDA'] });
+    });
+    expect(statuses.map((s) => s.error)).toEqual([null, null]);
+  });
+
+  it('confirms only what Alpaca accepted, and says why it refused more until everything fits again', async () => {
+    stocks.subscriptionLimit = 4;
+    open().setSubscriptions(both(['AAPL', 'MSFT']));
+    await vi.waitFor(() => {
+      expect(confirmed.at(-1)?.trades).toEqual(['AAPL', 'MSFT']);
+    });
+    stream.setSubscriptions(both(['AAPL', 'MSFT', 'NVDA']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.error).not.toBeNull();
     });
-    expect(confirmed.at(-1)?.symbols).toEqual(['AAPL', 'MSFT']);
+    expect(confirmed.at(-1)?.trades).toEqual(['AAPL', 'MSFT']);
     expect(lastStatus('stocks')).toMatchObject({
       state: 'connected',
       error: 'Alpaca refused more symbols than the plan allows on one connection.',
+    });
+    await vi.waitFor(() => {
+      // The live service repeats this every round, so a refused symbol gets the room another one leaves.
+      stream.setSubscriptions(both(['AAPL', 'NVDA']));
+      expect(lastStatus('stocks')).toMatchObject({ state: 'connected', error: null });
+    });
+    expect(confirmed.at(-1)).toEqual({
+      channel: 'stocks',
+      trades: ['AAPL', 'NVDA'],
+      quotes: ['AAPL', 'NVDA'],
     });
   });
 });
 
 describe('Alpaca stream: ticks', () => {
   it('passes on checked trades and quotes and drops malformed ones', async () => {
-    open().setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open().setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('connected');
     });
@@ -127,7 +188,7 @@ describe('Alpaca stream: ticks', () => {
 
 describe('Alpaca stream: failures', () => {
   it('reconnects after a drop and subscribes everything again', async () => {
-    open().setSymbols({ stocks: ['AAPL', 'MSFT'], crypto: [] });
+    open().setSubscriptions(both(['AAPL', 'MSFT']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('connected');
     });
@@ -154,7 +215,7 @@ describe('Alpaca stream: failures', () => {
   });
 
   it('replaces a connection that stays open but stops answering', async () => {
-    open(2, { pingMs: 100, pongMs: 50 }).setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open(2, { pingMs: 100, pongMs: 50 }).setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(confirmed).toHaveLength(1);
     });
@@ -172,7 +233,7 @@ describe('Alpaca stream: failures', () => {
 
   it('stops for good when Alpaca rejects the keys', async () => {
     stocks.authReply = { code: 402, msg: 'auth failed' };
-    open().setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open().setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('disconnected');
     });
@@ -189,7 +250,7 @@ describe('Alpaca stream: failures', () => {
 
   it('gives up after its attempts when another connection holds the keys, and can be started again', async () => {
     stocks.authReply = { code: 406, msg: 'connection limit exceeded' };
-    open(2).setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open(2).setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('disconnected');
     });
@@ -206,28 +267,28 @@ describe('Alpaca stream: failures', () => {
       expect(lastStatus('stocks')?.state).toBe('connected');
     });
     await vi.waitFor(() => {
-      expect(confirmed.at(-1)?.symbols).toEqual(['AAPL']);
+      expect(confirmed.at(-1)?.trades).toEqual(['AAPL']);
     });
   });
 
   it('connects again when symbols arrive for a channel that had given up', async () => {
     stocks.authReply = { code: 406, msg: 'connection limit exceeded' };
-    open(1).setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open(1).setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('disconnected');
     });
-    stream.setSymbols({ stocks: [], crypto: [] });
+    stream.setSubscriptions(both([]));
     stocks.authReply = 'ok';
-    stream.setSymbols({ stocks: ['MSFT'], crypto: [] });
+    stream.setSubscriptions(both(['MSFT']));
     await vi.waitFor(() => {
-      expect(confirmed.at(-1)).toEqual({ channel: 'stocks', symbols: ['MSFT'] });
+      expect(confirmed.at(-1)).toEqual({ channel: 'stocks', trades: ['MSFT'], quotes: ['MSFT'] });
     });
     expect(lastStatus('stocks')?.state).toBe('connected');
   });
 
   it('never reports the keys in a status', async () => {
     stocks.authReply = { code: 402, msg: `auth failed for ${KEY_ID}` };
-    open().setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open().setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('disconnected');
     });
@@ -237,7 +298,7 @@ describe('Alpaca stream: failures', () => {
   });
 
   it('reports a deliberate close without an error and does not reconnect', async () => {
-    open().setSymbols({ stocks: ['AAPL'], crypto: [] });
+    open().setSubscriptions(both(['AAPL']));
     await vi.waitFor(() => {
       expect(lastStatus('stocks')?.state).toBe('connected');
     });

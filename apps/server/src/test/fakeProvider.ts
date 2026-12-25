@@ -9,6 +9,7 @@ import type {
   StreamChannel,
   StreamHandlers,
   StreamStatus,
+  Subscriptions,
 } from '../marketData/provider.js';
 
 /**
@@ -17,7 +18,7 @@ import type {
  */
 export class FakeStream implements MarketStream {
   readonly handlers: StreamHandlers;
-  readonly subscriptions: Record<StreamChannel, readonly string[]>[] = [];
+  readonly subscriptions: Record<StreamChannel, Subscriptions>[] = [];
   reconnects = 0;
   closed = false;
 
@@ -25,8 +26,8 @@ export class FakeStream implements MarketStream {
     this.handlers = handlers;
   }
 
-  setSymbols(symbols: Readonly<Record<StreamChannel, readonly string[]>>): void {
-    this.subscriptions.push({ stocks: [...symbols.stocks], crypto: [...symbols.crypto] });
+  setSubscriptions(wanted: Record<StreamChannel, Subscriptions>): void {
+    this.subscriptions.push(structuredClone(wanted));
   }
 
   reconnect(): void {
@@ -37,10 +38,10 @@ export class FakeStream implements MarketStream {
     this.closed = true;
   }
 
-  /** Connects a channel and confirms every symbol last subscribed on it. */
+  /** Connects a channel and confirms everything last subscribed on it. */
   connect(channel: StreamChannel): void {
     this.status(channel, 'connected');
-    this.handlers.onSubscribed(channel, [...(this.subscriptions.at(-1)?.[channel] ?? [])]);
+    this.handlers.onSubscribed(channel, this.subscriptions.at(-1)?.[channel] ?? { trades: [], quotes: [] });
   }
 
   status(
@@ -88,7 +89,7 @@ export class FakeProvider implements MarketDataProvider {
   readonly id = 'alpaca' as const;
   readonly limits = {
     requestsPerMinute: 200,
-    streamSymbolsPerConnection: { stocks: 30, crypto: 30 },
+    streamSubscriptionsPerConnection: { stocks: 30, crypto: 30 },
     streamConnections: 1,
     historyStartMs: { stocks: Date.UTC(2016, 0, 1), crypto: Date.UTC(2021, 0, 1) },
   };

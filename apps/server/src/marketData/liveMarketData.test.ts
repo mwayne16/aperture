@@ -23,7 +23,7 @@ beforeEach(() => {
   for (const symbol of ['AAPL', 'MSFT', 'SPY', 'NVDA', 'BTC/USD']) {
     provider.snapshots.set(symbol, snapshot(symbol, { lastTradeAt: START - 1_000, quoteAt: START - 1_000 }));
   }
-  provider.limits.streamSymbolsPerConnection = { stocks: 2, crypto: 30 };
+  provider.limits.streamSubscriptionsPerConnection = { stocks: 2, crypto: 30 };
   demand = { focus: [], alerts: ['NVDA'], watchlist: ['AAPL', 'MSFT', 'BTC/USD'], viewed: [] };
   demandLoads = 0;
   warnings = [];
@@ -49,7 +49,9 @@ afterEach(() => {
 describe('starting', () => {
   it('subscribes what fits each stream, tracks the rest for polling and fetches every baseline at once', async () => {
     await live.start();
-    expect(stream().subscriptions).toEqual([{ stocks: ['AAPL', 'MSFT'], crypto: ['BTC/USD'] }]);
+    expect(stream().subscriptions).toEqual([
+      { stocks: { trades: ['AAPL', 'MSFT'], quotes: [] }, crypto: { trades: ['BTC/USD'], quotes: [] } },
+    ]);
     expect(provider.calls.getSnapshots).toEqual([['AAPL', 'MSFT', 'BTC/USD', 'NVDA']]);
     expect(live.status()).toMatchObject({
       configured: true,
@@ -143,6 +145,25 @@ describe('polling', () => {
     ]);
   });
 
+  it('polls an open page every round while its bid and ask are not streamed', async () => {
+    provider.limits.streamSubscriptionsPerConnection = { stocks: 3, crypto: 30 };
+    demand = { focus: ['AAPL'], alerts: [], watchlist: ['AAPL', 'MSFT'], viewed: [] };
+    await live.start();
+    stream().connect('stocks');
+    provider.calls.getSnapshots.length = 0;
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(provider.calls.getSnapshots).toEqual([]);
+
+    // A third row takes the subscription that streamed them.
+    demand = { ...demand, watchlist: ['AAPL', 'MSFT', 'SPY'] };
+    await live.refresh();
+    stream().connect('stocks');
+    provider.calls.getSnapshots.length = 0;
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(provider.calls.getSnapshots).toEqual([['AAPL']]);
+    expect(live.status()).toMatchObject({ stocks: { streamed: ['AAPL', 'MSFT', 'SPY'] }, polled: [] });
+  });
+
   it('polls the symbols of a dropped connection right away and until it is back', async () => {
     await live.start();
     stream().connect('stocks');
@@ -161,7 +182,7 @@ describe('polling', () => {
   it('keeps polling symbols the provider did not confirm on a stream', async () => {
     await live.start();
     stream().status('stocks', 'connected');
-    stream().handlers.onSubscribed('stocks', ['AAPL']);
+    stream().handlers.onSubscribed('stocks', { trades: ['AAPL'], quotes: [] });
     expect(live.status().polled).toEqual(['MSFT', 'BTC/USD', 'NVDA']);
   });
 });
@@ -216,7 +237,8 @@ describe('refreshing demand', () => {
     demand = { focus: [], alerts: [], watchlist: ['SPY'], viewed: [] };
     await Promise.all([live.refresh(), live.refresh(), live.refresh()]);
     expect(demandLoads).toBe(3);
-    expect(stream().subscriptions.at(-1)).toEqual({ stocks: ['SPY'], crypto: [] });
+    expect(stream().subscriptions.at(-1)?.stocks.trades).toEqual(['SPY']);
+    expect(stream().subscriptions.at(-1)?.crypto.trades).toEqual([]);
     expect(live.status().polled).toEqual(['SPY']);
     expect(live.quote('AAPL')).toBeNull();
   });
@@ -307,7 +329,7 @@ describe('changes, status and the latest quote', () => {
     await live.start();
     statuses.length = 0;
     stream().status('stocks', 'connected');
-    stream().handlers.onSubscribed('stocks', ['AAPL', 'MSFT']);
+    stream().handlers.onSubscribed('stocks', { trades: ['AAPL', 'MSFT'], quotes: [] });
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(statuses).toEqual(['connected:0', 'connected:2', 'connected:2']);
   });

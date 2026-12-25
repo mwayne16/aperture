@@ -24,8 +24,7 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   symbols in a batch come back unavailable without failing it), history for every range, the screener
   (on the free plan), news, the crypto stream (connects, confirms subscriptions, ticks reach `/realtime`),
   and a BTC/USD alert that fired once on the next real trade and didn't repeat. No log line held the keys.
-  Not yet seen with real data: stock ticks during market hours, and whether trades plus quotes for 30
-  symbols fit the stream's cap. The check found four problems, fixed on `fix/live-data-findings`: movers
+  Not yet seen with real data: stock ticks during market hours. The check found four problems, fixed on `fix/live-data-findings`: movers
   full of warrants and stale prices, history floors, quotes "live" after the close, and crypto news (none).
 - Phase 4 (real-time updates and alerting): **merged 2026-11-21** in three PRs.
   (1) Server-side alert evaluation with the trigger history table and `GET /alerts/events`: **merged
@@ -96,9 +95,11 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   unless another source is added. Free-plan limits the backend must respect (checked 2026-11-14):
   - 200 REST calls/min: batch with multi-symbol endpoints (snapshots, bars), cache, and rate-limit below 200
     with backoff on 429. Never fetch history or sparklines one symbol per request.
-  - Streams: 1 connection per endpoint (a second client on the same keys gets 406) and 30 symbols per
-    stream; the 30-symbol cap applies to the crypto stream too. Budget slots by priority: watchlist rows
-    (always fit, see the 30-symbol decision), then the open symbol page, then enabled alerts; poll the rest.
+  - Streams: 1 connection per endpoint (a second client on the same keys gets 406) and 30 subscriptions per
+    stream, crypto included. Alpaca's docs say "symbols", but a symbol's trades and its quotes count as one each
+    (measured 2026-12-24: 30 trades + 1 quote gets 405, 20 + 10 is accepted), and a request that goes over is
+    refused whole. Budget slots by priority: watchlist rows (always fit, see the 30-symbol decision), then the
+    open symbol page, then enabled alerts; poll the rest.
   - REST requests can't reach the latest 15 minutes of SIP data, so current snapshots use `feed=iex`.
   - News is included in the free plan. Its stories came from Benzinga and, as of 2026-11-21, come from Fiscal.ai;
     they cover stocks and ETFs and tag no crypto (`BTCUSD`, `BTC/USD` return nothing; `BTC` is a mining stock).
@@ -150,9 +151,10 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     orders gainers and losers by the quote's own `changePct` (dropping sign mismatches), keeps the screener's
     order for most active, caches one filtered set and slices it per limit.
 - Live prices (`liveMarketData.ts`, `alpaca/alpacaStream.ts`):
-  - `planSubscriptions` puts the watchlist first (it always fits a stream), then focus (the open stock page,
-    from realtime `focus` messages), then enabled alerts, then viewed (every symbol a realtime connection
-    subscribes to); the rest is polled.
+  - `planSubscriptions` gives live trades to the watchlist first (it always fits a stream), then focus (the open
+    stock page, from realtime `focus` messages), then enabled alerts, then viewed (every symbol a realtime
+    connection subscribes to); the rest is polled. Only focus symbols also stream bid and ask, because only the
+    stock page shows them; without room for that, the page is polled every round.
   - A symbol is streamed only once Alpaca's `subscription` frame confirms it and its channel is connected.
     Everything else, including a dropped channel's symbols, is polled: one batched snapshot per 15 s round.
     Streamed symbols get a snapshot once a minute (volume, range, previous close).

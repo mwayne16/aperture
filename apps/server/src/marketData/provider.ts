@@ -19,8 +19,11 @@ export const isCryptoSymbol = (symbol: string) => symbol.includes('/');
 export interface ProviderLimits {
   /** REST requests allowed per minute; the adapter throttles itself below it. */
   requestsPerMinute: number;
-  /** Live symbols one stream connection may subscribe to, per asset stream. Null when unlimited. */
-  streamSymbolsPerConnection: { stocks: number | null; crypto: number | null };
+  /**
+   * Subscriptions one stream connection may hold, per asset stream. A symbol's trades and its bid and ask are
+   * one subscription each. Null when unlimited.
+   */
+  streamSubscriptionsPerConnection: { stocks: number | null; crypto: number | null };
   /** Stream connections allowed per endpoint for the same credentials. */
   streamConnections: number;
   /** Earliest instant the provider keeps bar history for, per asset class, in epoch ms. */
@@ -96,6 +99,12 @@ export type StreamChannel = 'stocks' | 'crypto';
 
 export const STREAM_CHANNELS = ['stocks', 'crypto'] as const satisfies readonly StreamChannel[];
 
+/** The symbols a channel streams trades for, and those it also streams bid and ask for. */
+export interface Subscriptions {
+  trades: string[];
+  quotes: string[];
+}
+
 export interface StreamStatus {
   channel: StreamChannel;
   /** 'idle' until the channel first has symbols to stream. */
@@ -112,14 +121,14 @@ export interface StreamHandlers {
   onTrade(trade: LiveTrade): void;
   onQuote(quote: LiveQuote): void;
   onStatus(status: StreamStatus): void;
-  /** The symbols the provider confirmed on a channel. Only confirmed symbols are live. */
-  onSubscribed(channel: StreamChannel, symbols: string[]): void;
+  /** Everything the provider has confirmed on a channel so far. Only confirmed symbols are live. */
+  onSubscribed(channel: StreamChannel, confirmed: Subscriptions): void;
 }
 
 /** Live trades and quotes over the provider's connections, one per channel. */
 export interface MarketStream {
-  /** Streams exactly these symbols. A channel connects the first time it has symbols. */
-  setSymbols(symbols: Readonly<Record<StreamChannel, readonly string[]>>): void;
+  /** Streams exactly this. A channel connects the first time it has symbols. */
+  setSubscriptions(wanted: Record<StreamChannel, Subscriptions>): void;
   /** Connects again any channel that stopped retrying. */
   reconnect(): void;
   close(): void;
