@@ -1,10 +1,10 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastViewport } from '../../components/ui/ToastViewport';
 import { dismissAllToasts, useToastStore } from '../../components/ui/toastStore';
 import { realtime, startDataLayer } from '../../data/dataLayer';
-import type { AlertEvent, PriceAlert } from '../../domain/types';
 import { useNotificationStore } from '../notifications/notificationStore';
 import { DEFAULT_SETTINGS } from '../settings/settingsRules';
 import { useSettingsStore } from '../settings/settingsStore';
@@ -82,7 +82,9 @@ describe('AlertNotifications', () => {
       },
     ]);
     expect(useAlertStore.getState().events.map((e) => e.id)).toEqual(['evt-1']);
-    expect(useNotificationStore.getState().notifications.map((n) => n.title)).toEqual(['AAPL above 200.00 · Buy']);
+    expect(useNotificationStore.getState().notifications.map((n) => n.title)).toEqual([
+      'AAPL above 200.00 · Buy',
+    ]);
 
     channels.emitAlert({ ...event, id: 'evt-2', alertId: 'alert-seed-tsla', symbol: 'TSLA' });
     expect(toasts()).toHaveLength(2);

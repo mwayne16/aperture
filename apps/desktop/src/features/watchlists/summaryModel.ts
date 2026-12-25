@@ -1,4 +1,4 @@
-import type { Quote } from '../../domain/types';
+import type { Quote } from '@aperture/shared/marketData';
 import { changeDirection } from '../../lib/format';
 
 /** Pure rules behind the watchlist page's summary strip and its "as of" time. */

@@ -1,4 +1,4 @@
-import type { DataStatus, Quote } from '../../domain/types';
+import type { DataStatus, Quote } from '@aperture/shared/marketData';
 import { roundChange, roundTo, type PriceState } from './priceModel';
 
 /** Quote shapes the simulated backend sends, shared by the realtime feed and the snapshot endpoint. */

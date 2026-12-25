@@ -2,8 +2,10 @@
  * Adversarial tests for the mock realtime client, derived from the data-layer spec (not the
  * implementation): staleness, subscription diffing, scenarios, snapshots, alerts and timer hygiene.
  */
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
+import type { Quote } from '@aperture/shared/marketData';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AlertEvent, ConnectionInfo, PriceAlert, Quote } from '../../domain/types';
+import type { ConnectionInfo } from '../realtime';
 import { STALE_AFTER_MS, type FeedScenario, type SimulationState } from '../simulation';
 import { createMockMarket } from './market';
 import { CONNECT_DELAY_MS, createMockRealtime } from './mockRealtime';

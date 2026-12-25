@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ConnectionInfo } from '../domain/types';
+import type { ConnectionInfo } from './realtime';
 import { SIMULATED } from './dataSource';
 
 export const INITIAL_CONNECTION: ConnectionInfo = Object.freeze({

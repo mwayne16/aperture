@@ -1,7 +1,7 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
-import type { AlertEvent } from '../../domain/types';
 import { useAlertStore } from '../alerts/alertStore';
 import { rememberTrigger, syncTriggers } from './missedTriggers';
 import { useNotificationStore } from './notificationStore';

@@ -1,3 +1,5 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
+import type { Bar, ChartRange, HistoryResult, Quote } from '@aperture/shared/marketData';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as LightweightCharts from 'lightweight-charts';
@@ -14,7 +16,6 @@ import { api } from '../../data/dataLayer';
 import { useQuoteStore } from '../../data/quoteStore';
 import { resetSimulation, updateSimulation } from '../../data/simulationStore';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
-import type { Bar, ChartRange, HistoryResult, PriceAlert, Quote } from '../../domain/types';
 import { useAlertStore } from '../alerts/alertStore';
 import { useSettingsStore } from '../settings/settingsStore';
 import { useWatchlistStore } from '../watchlists/watchlistStore';

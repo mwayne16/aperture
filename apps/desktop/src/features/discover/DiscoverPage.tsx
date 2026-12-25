@@ -1,4 +1,4 @@
-import type { QuoteSummary } from '@aperture/shared/marketData';
+import type { AssetClass, QuoteSummary } from '@aperture/shared/marketData';
 import { CircleAlert, RefreshCw, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Redirect, useLocation, useParams } from 'wouter';
@@ -10,7 +10,6 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { Tabs } from '../../components/ui/Tabs';
 import { TextInput } from '../../components/ui/TextInput';
 import { api } from '../../data/dataLayer';
-import type { AssetClass } from '../../domain/types';
 import { formatClock } from '../../lib/format';
 import { DEFAULT_SORT, filterInstruments, nextSort, sortRows, type SortState } from './discoverModel';
 import { DiscoverTable } from './DiscoverTable';

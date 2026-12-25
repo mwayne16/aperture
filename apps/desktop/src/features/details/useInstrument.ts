@@ -1,8 +1,8 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
 import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
 import { api } from '../../data/dataLayer';
-import type { Instrument } from '../../domain/types';
 
 export type InstrumentView =
   | { status: 'loading' }

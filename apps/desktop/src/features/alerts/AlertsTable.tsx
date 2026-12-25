@@ -1,3 +1,4 @@
+import type { AlertCondition, PriceAlert } from '@aperture/shared/alerts';
 import { BellPlus, Ellipsis, Pencil, Plus, RotateCw, SearchX, Trash2, TriangleAlert } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useUiStore } from '../../app/uiStore';
@@ -11,7 +12,6 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { Switch } from '../../components/ui/Switch';
 import { useQuote } from '../../data/quoteStore';
-import type { AlertCondition, PriceAlert } from '../../domain/types';
 import { changeDirection, formatDateTime, formatPercent, formatPrice } from '../../lib/format';
 import {
   ALERT_STATUS_LABEL,
@@ -60,7 +60,10 @@ export function AlertsTable({ status, query, onClearFilters }: AlertsTableProps)
   const filterKey = `${status}|${query}`;
   // ** A row the user just toggled stays visible until the filters change, even if it no longer
   // matches the status filter, so the switch doesn't vanish (and drop focus) mid-click.
-  const [kept, setKept] = useState<{ filterKey: string; ids: ReadonlySet<string> }>({ filterKey, ids: NO_IDS });
+  const [kept, setKept] = useState<{ filterKey: string; ids: ReadonlySet<string> }>({
+    filterKey,
+    ids: NO_IDS,
+  });
   // Any filter change forgets the kept rows, including a change that later returns to the same filters.
   if (kept.filterKey !== filterKey) setKept({ filterKey, ids: NO_IDS });
   const keepIds = kept.filterKey === filterKey ? kept.ids : NO_IDS;
@@ -141,7 +144,13 @@ export function AlertsTable({ status, query, onClearFilters }: AlertsTableProps)
         title="No alerts yet"
         description="Get notified when a symbol's last trade crosses a price you choose."
         action={
-          <Button ref={emptyActionRef} size="sm" variant="primary" icon={<Plus />} onClick={openCreateFromEmptyState}>
+          <Button
+            ref={emptyActionRef}
+            size="sm"
+            variant="primary"
+            icon={<Plus />}
+            onClick={openCreateFromEmptyState}
+          >
             New alert
           </Button>
         }

@@ -1,3 +1,4 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -7,7 +8,6 @@ import { dismissAllToasts, useToastStore } from '../../components/ui/toastStore'
 import { ApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
 import { resetSimulation, updateSimulation } from '../../data/simulationStore';
-import type { Instrument } from '../../domain/types';
 import { useWatchlistStore } from '../watchlists/watchlistStore';
 import { useInstrumentStore } from './instrumentStore';
 import { SymbolSearch } from './SymbolSearch';
@@ -105,7 +105,9 @@ describe('SymbolSearch add variant', () => {
     expect(addBox().getAttribute('aria-describedby')).toContain(message.id);
     expect(addSymbol).not.toHaveBeenCalled();
     await user.type(addBox(), 'x');
-    expect(screen.queryByText('AAPL is already in this watchlist.', { selector: 'p' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('AAPL is already in this watchlist.', { selector: 'p' }),
+    ).not.toBeInTheDocument();
   });
 
   it('explains an invalid symbol inline', async () => {
@@ -125,7 +127,9 @@ describe('SymbolSearch add variant', () => {
     await user.type(addBox(), 'msft');
     await findOption(/^MSFT/);
     await user.keyboard('{Enter}');
-    expect(await screen.findByText('MSFT is already in this watchlist.', { selector: 'p' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('MSFT is already in this watchlist.', { selector: 'p' }),
+    ).toBeInTheDocument();
     expect(addBox()).toHaveValue('msft');
   });
 
@@ -151,7 +155,9 @@ describe('SymbolSearch add variant', () => {
     act(() => {
       fail();
     });
-    expect(await screen.findByText('MSFT is already in this watchlist.', { selector: 'p' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('MSFT is already in this watchlist.', { selector: 'p' }),
+    ).toBeInTheDocument();
     expect(addBox()).toHaveValue('nv');
   });
 

@@ -1,6 +1,6 @@
 /** Adversarial checks of the public data-layer surface and stores. */
+import type { Quote } from '@aperture/shared/marketData';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Quote } from '../domain/types';
 import { useConnectionStore } from './connectionStore';
 import { realtime, resetDemoData, startDataLayer } from './dataLayer';
 import { getQuote } from './quoteStore';

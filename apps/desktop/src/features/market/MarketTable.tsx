@@ -1,3 +1,4 @@
+import type { Watchlist } from '@aperture/shared/watchlist';
 import {
   closestCenter,
   DndContext,
@@ -17,7 +18,6 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useConnectionStore } from '../../data/connectionStore';
 import { useQuotes } from '../../data/quoteStore';
-import type { Watchlist } from '../../domain/types';
 import { formatClock } from '../../lib/format';
 import { nextListIndex } from '../watchlists/listNavigation';
 import { useDragClickGuard } from '../watchlists/useDragClickGuard';

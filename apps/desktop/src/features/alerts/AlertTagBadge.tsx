@@ -1,6 +1,6 @@
+import type { AlertTag } from '@aperture/shared/alerts';
 import { Badge } from '../../components/ui/Badge';
 import { Tooltip } from '../../components/ui/Tooltip';
-import type { AlertTag } from '../../domain/types';
 import { tagLabel } from './alertDisplay';
 
 /** Buy/Sell tag. Hovering explains that the tag is a label and never places an order. */

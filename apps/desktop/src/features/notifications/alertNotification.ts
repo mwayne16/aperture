@@ -1,4 +1,4 @@
-import type { AlertEvent } from '../../domain/types';
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { triggerNotice } from '../alerts/alertDisplay';
 import type { AppNotification } from './notificationRules';
 

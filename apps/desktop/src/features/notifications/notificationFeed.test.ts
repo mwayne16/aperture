@@ -1,7 +1,8 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConnectionState } from '../../data/realtime';
 import { INITIAL_CONNECTION, useConnectionStore } from '../../data/connectionStore';
 import { realtime } from '../../data/dataLayer';
-import type { AlertEvent, ConnectionState } from '../../domain/types';
 import { FLAP_WINDOW_MS } from './connectionNotices';
 import { startNotificationFeed } from './notificationFeed';
 import { useNotificationStore } from './notificationStore';

@@ -1,7 +1,7 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { Quote } from '../domain/types';
 
 /**
  * Latest quote per symbol. `applyBatch` replaces only the symbols whose quote actually changed, so

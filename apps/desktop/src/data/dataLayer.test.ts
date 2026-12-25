@@ -1,5 +1,5 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AlertEvent } from '../domain/types';
 import { useConnectionStore } from './connectionStore';
 import { ApiError, isApiError } from './api';
 import * as dataLayer from './dataLayer';

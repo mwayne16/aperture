@@ -1,7 +1,7 @@
-import type { MarketDataStatus } from '@aperture/shared/marketData';
+import type { AlertEvent } from '@aperture/shared/alerts';
+import type { MarketDataStatus, Quote } from '@aperture/shared/marketData';
 import type { RealtimeServerMessage } from '@aperture/shared/realtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AlertEvent, Quote } from '../../domain/types';
 import type { RealtimeClient } from '../realtime';
 import { createRealtimeClient } from './realtimeClient';
 

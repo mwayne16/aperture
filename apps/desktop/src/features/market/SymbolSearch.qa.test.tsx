@@ -1,3 +1,4 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -6,7 +7,6 @@ import { useUiStore } from '../../app/uiStore';
 import { dismissAllToasts } from '../../components/ui/toastStore';
 import { api, resetDemoData } from '../../data/dataLayer';
 import { resetSimulation, updateSimulation } from '../../data/simulationStore';
-import type { Instrument } from '../../domain/types';
 import { useWatchlistStore } from '../watchlists/watchlistStore';
 import { useInstrumentStore } from './instrumentStore';
 import { SymbolSearch } from './SymbolSearch';
@@ -190,7 +190,9 @@ describe('SymbolSearch global search with the mock API', () => {
     });
     await user.clear(globalBox());
     act(() => {
-      pending[0]?.([{ symbol: 'MSFT', name: 'Microsoft Corporation', exchange: 'NASDAQ', assetClass: 'stock' }]);
+      pending[0]?.([
+        { symbol: 'MSFT', name: 'Microsoft Corporation', exchange: 'NASDAQ', assetClass: 'stock' },
+      ]);
     });
     await act(async () => {
       await Promise.resolve();

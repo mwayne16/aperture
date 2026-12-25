@@ -1,18 +1,16 @@
-import type { QuoteSummary, Sparkline } from '@aperture/shared/marketData';
+import type { AlertEvent, CreateAlertInput, PriceAlert, UpdateAlertInput } from '@aperture/shared/alerts';
 import type {
-  AlertEvent,
   AssetClass,
   ChartRange,
-  CreateAlertInput,
   HistoryResult,
   Instrument,
   MarketMovers,
-  NewsItem,
-  PriceAlert,
   Quote,
-  UpdateAlertInput,
-  Watchlist,
-} from '../domain/types';
+  QuoteSummary,
+  Sparkline,
+} from '@aperture/shared/marketData';
+import type { NewsItem } from '@aperture/shared/news';
+import type { Watchlist } from '@aperture/shared/watchlist';
 
 /**
  * The server's HTTP API. `live/httpApi.ts` calls the server, and `mock/mockApi.ts` simulates it for the

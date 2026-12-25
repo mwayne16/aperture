@@ -1,5 +1,5 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import { describe, expect, it } from 'vitest';
-import type { AlertEvent, PriceAlert } from '../../domain/types';
 import {
   alertStatus,
   conditionPreview,

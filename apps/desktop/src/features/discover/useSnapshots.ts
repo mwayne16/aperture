@@ -1,5 +1,5 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { api } from '../../data/dataLayer';
-import type { Quote } from '../../domain/types';
 import { usePolledRequest, type RequestView } from './usePolledRequest';
 
 /**

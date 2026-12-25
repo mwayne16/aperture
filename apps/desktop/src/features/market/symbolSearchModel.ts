@@ -1,5 +1,5 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { normalizeSymbol, validateSymbol } from '@aperture/shared/symbols';
-import type { Instrument } from '../../domain/types';
 
 /** Pure rules behind the symbol search combobox. */
 

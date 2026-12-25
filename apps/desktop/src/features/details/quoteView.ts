@@ -1,4 +1,5 @@
-import type { ConnectionState, DataStatus, Quote } from '../../domain/types';
+import type { DataStatus, Quote } from '@aperture/shared/marketData';
+import type { ConnectionState } from '../../data/realtime';
 import { isIexOnly } from './instrumentInfo';
 import { EMPTY_VALUE, formatPrice, formatVolume } from '../../lib/format';
 

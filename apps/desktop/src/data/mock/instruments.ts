@@ -1,4 +1,4 @@
-import type { AssetClass, Instrument } from '../../domain/types';
+import type { AssetClass, Instrument } from '@aperture/shared/marketData';
 
 /**
  * The simulated instrument universe. Names and exchanges are real listings; every number here

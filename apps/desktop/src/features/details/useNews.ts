@@ -1,8 +1,8 @@
+import type { NewsItem } from '@aperture/shared/news';
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
 import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
 import { api } from '../../data/dataLayer';
-import type { NewsItem } from '../../domain/types';
 
 export type NewsView =
   { status: 'loading' } | { status: 'ready'; items: NewsItem[] } | { status: 'error'; message: string };

@@ -1,10 +1,10 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { RotateCw } from 'lucide-react';
 import { useId, useMemo, useRef, type ReactNode } from 'react';
 import { IconButton } from '../../components/ui/IconButton';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useConnectionStore } from '../../data/connectionStore';
 import { useQuote } from '../../data/quoteStore';
-import type { Quote } from '../../domain/types';
 import { formatPrice, formatVolume } from '../../lib/format';
 import { quoteStats, volumeNote } from './quoteView';
 import { averageDailyVolume, priceRange, rangePosition, type PriceRange } from './historyStats';

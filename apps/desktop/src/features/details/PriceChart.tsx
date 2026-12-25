@@ -1,3 +1,4 @@
+import type { Bar, BarTimeframe } from '@aperture/shared/marketData';
 import {
   CandlestickSeries,
   HistogramSeries,
@@ -16,7 +17,6 @@ import {
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { cx } from '../../components/ui/cx';
 import { readThemeColors, useTheme } from '../../components/ui/theme';
-import type { Bar, BarTimeframe } from '../../domain/types';
 import { formatPrice } from '../../lib/format';
 import {
   candleOptions,

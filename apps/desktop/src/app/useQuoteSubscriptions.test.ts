@@ -1,7 +1,8 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { realtime } from '../data/dataLayer';
-import type { PriceAlert, Watchlist } from '../domain/types';
 import { useAlertStore } from '../features/alerts/alertStore';
 import { useWatchlistStore } from '../features/watchlists/watchlistStore';
 import { useUiStore } from './uiStore';

@@ -1,9 +1,9 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { BellRing, ChevronRight } from 'lucide-react';
 import { Link } from 'wouter';
 import { paths } from '../../app/routes';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
-import type { AlertEvent } from '../../domain/types';
 import { formatAge, formatDateTime, formatPrice } from '../../lib/format';
 import { ALERT_TIME_ZONE, conditionText, tagLabel } from '../alerts/alertDisplay';
 import { useAlertStore } from '../alerts/alertStore';

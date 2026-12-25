@@ -1,8 +1,8 @@
+import type { NewsItem } from '@aperture/shared/news';
 import { Newspaper, RotateCw, TriangleAlert } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
-import type { NewsItem } from '../../domain/types';
 import { formatAge } from '../../lib/format';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
 import { StockCard } from './StockCard';

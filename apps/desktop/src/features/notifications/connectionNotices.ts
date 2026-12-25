@@ -1,4 +1,4 @@
-import type { ConnectionInfo, ConnectionState } from '../../domain/types';
+import type { ConnectionInfo, ConnectionState } from '../../data/realtime';
 import { formatClock } from '../../lib/format';
 import { connectionPeer } from '../shell/connectionStatus';
 import type { AppNotification } from './notificationRules';

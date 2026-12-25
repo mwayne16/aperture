@@ -1,3 +1,6 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
+import type { MarketMovers, Quote } from '@aperture/shared/marketData';
+import type { NewsItem } from '@aperture/shared/news';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -7,7 +10,6 @@ import { memoryLocation } from 'wouter/memory-location';
 import { ApiError } from '../../data/api';
 import { api, resetDemoData } from '../../data/dataLayer';
 import { updateSimulation } from '../../data/simulationStore';
-import type { AlertEvent, MarketMovers, NewsItem, Quote } from '../../domain/types';
 import { useAlertStore } from '../alerts/alertStore';
 import { instrumentCatalog } from '../discover/instrumentCatalog';
 import { sparklineCache } from '../discover/sparklineCache';
@@ -140,7 +142,10 @@ describe('Your watchlist card', () => {
       'href',
       '/watchlist',
     );
-    expect(within(watchlist).getByRole('link', { name: 'Open watchlist' })).toHaveAttribute('href', '/watchlist');
+    expect(within(watchlist).getByRole('link', { name: 'Open watchlist' })).toHaveAttribute(
+      'href',
+      '/watchlist',
+    );
   });
 
   it('points an empty watchlist to Discover', () => {
@@ -154,7 +159,10 @@ describe('Your watchlist card', () => {
       'href',
       '/discover/stocks',
     );
-    expect(within(watchlist).getByRole('link', { name: 'Open watchlist' })).toHaveAttribute('href', '/watchlist');
+    expect(within(watchlist).getByRole('link', { name: 'Open watchlist' })).toHaveAttribute(
+      'href',
+      '/watchlist',
+    );
   });
 
   it('shows an error with Retry when the watchlist fails to load', async () => {

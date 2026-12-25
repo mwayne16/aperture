@@ -1,3 +1,4 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -5,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { useQuoteStore } from '../../data/quoteStore';
-import type { Quote } from '../../domain/types';
 import { WatchlistSection } from './WatchlistSection';
 import { useWatchlistStore } from './watchlistStore';
 
@@ -72,7 +72,7 @@ describe('WatchlistSection', () => {
     expect(within(rows()[1]!).getByText('−0.50%')).toHaveClass('is-loss');
   });
 
-  it("marks the symbol whose page is open", () => {
+  it('marks the symbol whose page is open', () => {
     setWatchlist(['AAPL', 'MSFT']);
     renderAt('/symbol/MSFT');
     expect(rows()[1]).toHaveAttribute('aria-current', 'page');
@@ -90,10 +90,14 @@ describe('WatchlistSection', () => {
     await user.keyboard('{End}');
     expect(rows()[2]).toHaveFocus();
 
-    useWatchlistStore.setState({ removeSymbol: (symbol) => {
-      useWatchlistStore.setState({ watchlist: { symbols: ['AAPL', 'MSFT', 'NVDA'].filter((s) => s !== symbol), updatedAt: '' } });
-      return Promise.resolve();
-    } });
+    useWatchlistStore.setState({
+      removeSymbol: (symbol) => {
+        useWatchlistStore.setState({
+          watchlist: { symbols: ['AAPL', 'MSFT', 'NVDA'].filter((s) => s !== symbol), updatedAt: '' },
+        });
+        return Promise.resolve();
+      },
+    });
     await user.keyboard('{Home}{Delete}');
     expect(rows().map((r) => r.textContent.slice(1, 5))).toEqual(['MSFT', 'NVDA']);
     // Focus stays in the list, on the row that took the removed one's place.
@@ -157,7 +161,12 @@ describe('WatchlistSection', () => {
     setWatchlist(null, 'error');
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your watchlist.");
     const load = { calls: 0 };
-    useWatchlistStore.setState({ load: () => { load.calls += 1; return Promise.resolve(); } });
+    useWatchlistStore.setState({
+      load: () => {
+        load.calls += 1;
+        return Promise.resolve();
+      },
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(load.calls).toBe(1);
   });

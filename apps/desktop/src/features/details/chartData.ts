@@ -1,3 +1,4 @@
+import type { Bar } from '@aperture/shared/marketData';
 import {
   ColorType,
   CrosshairMode,
@@ -13,7 +14,6 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { ThemeColors } from '../../components/ui/theme';
-import type { Bar } from '../../domain/types';
 import { priceDecimals } from '../../lib/format';
 
 /** How the price series is drawn: OHLC candles, or a line through the closes. */

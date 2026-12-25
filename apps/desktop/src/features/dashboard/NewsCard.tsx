@@ -1,3 +1,4 @@
+import type { NewsItem } from '@aperture/shared/news';
 import { ChevronDown, ChevronUp, Newspaper } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -6,7 +7,6 @@ import { cx } from '../../components/ui/cx';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { api } from '../../data/dataLayer';
-import type { NewsItem } from '../../domain/types';
 import { formatAge, formatDateTime } from '../../lib/format';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
 import { usePolledRequest } from '../discover/usePolledRequest';

@@ -1,9 +1,9 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dismissAllToasts, useToastStore } from '../../components/ui/toastStore';
 import { ApiError } from '../../data/api';
 import { api, resetDemoData } from '../../data/dataLayer';
 import { resetSimulation, updateSimulation } from '../../data/simulationStore';
-import type { AlertEvent, PriceAlert } from '../../domain/types';
 import { MAX_ALERT_EVENTS, useAlertStore } from './alertStore';
 
 const store = () => useAlertStore.getState();

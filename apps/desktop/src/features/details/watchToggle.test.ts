@@ -1,6 +1,6 @@
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { describe, expect, it } from 'vitest';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
-import type { Watchlist } from '../../domain/types';
 import { watchView } from './watchToggle';
 
 function list(symbols: string[]): Watchlist {
@@ -40,7 +40,10 @@ describe('watchView', () => {
   });
 
   it('explains why the toggle is unavailable before the watchlist has loaded', () => {
-    expect(watchView('loading', null, 'AAPL')).toMatchObject({ action: null, hint: 'Loading your watchlist…' });
+    expect(watchView('loading', null, 'AAPL')).toMatchObject({
+      action: null,
+      hint: 'Loading your watchlist…',
+    });
     expect(watchView('idle', null, 'AAPL')).toMatchObject({ action: null, hint: 'Loading your watchlist…' });
     expect(watchView('error', null, 'AAPL')).toMatchObject({
       action: null,

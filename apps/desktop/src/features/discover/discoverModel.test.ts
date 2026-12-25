@@ -1,6 +1,7 @@
+import type { Instrument, Quote } from '@aperture/shared/marketData';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { describe, expect, it } from 'vitest';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
-import type { Instrument, Quote, Watchlist } from '../../domain/types';
 import {
   ariaSort,
   DEFAULT_SORT,

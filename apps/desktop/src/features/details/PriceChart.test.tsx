@@ -1,9 +1,9 @@
+import type { Bar } from '@aperture/shared/marketData';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type * as LightweightCharts from 'lightweight-charts';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTheme } from '../../components/ui/theme';
-import type { Bar } from '../../domain/types';
 import { liveChart, mockCharts, seriesOf } from './chartMock';
 import { PriceChart } from './PriceChart';
 import type { LiveLine } from './quoteView';
@@ -31,7 +31,13 @@ function bars(count: number, start = START): Bar[] {
 const LIVE: LiveLine = { price: 105.5, label: 'Live', muted: false };
 
 function renderChart(props: Partial<Parameters<typeof PriceChart>[0]> = {}) {
-  const all = { bars: bars(5), timeframe: '1Day' as const, live: LIVE, summary: 'AAPL price history', ...props };
+  const all = {
+    bars: bars(5),
+    timeframe: '1Day' as const,
+    live: LIVE,
+    summary: 'AAPL price history',
+    ...props,
+  };
   const view = render(<PriceChart {...all} />);
   return {
     ...view,
@@ -106,7 +112,9 @@ describe('PriceChart', () => {
     const { update } = renderChart({ timeframe: '1Day' });
     const chart = liveChart();
     const lastTimeScale = () =>
-      chart.optionHistory.flatMap((o) => (o.timeScale ? [o.timeScale as { timeVisible?: boolean }] : [])).at(-1);
+      chart.optionHistory
+        .flatMap((o) => (o.timeScale ? [o.timeScale as { timeVisible?: boolean }] : []))
+        .at(-1);
     expect(lastTimeScale()?.timeVisible).toBe(false);
     update({ timeframe: '5Min' });
     expect(lastTimeScale()?.timeVisible).toBe(true);
@@ -158,7 +166,10 @@ describe('PriceChart', () => {
     const { container } = renderChart();
     const chart = liveChart();
     act(() => {
-      chart.moveCrosshair({ time: (START + DAY) as LightweightCharts.UTCTimestamp, point: { x: 40, y: 30 } as never });
+      chart.moveCrosshair({
+        time: (START + DAY) as LightweightCharts.UTCTimestamp,
+        point: { x: 40, y: 30 } as never,
+      });
     });
     const tooltip = container.querySelector('.price-chart__tooltip');
     expect(tooltip).toHaveTextContent('Oct 20, 2026');
@@ -260,6 +271,10 @@ describe('PriceChart styles', () => {
     renderChart({ chartStyle: 'line' });
     const chart = liveChart();
     fireEvent.keyDown(screen.getByRole('group'), { key: 'End' });
-    expect(chart.setCrosshairPosition).toHaveBeenLastCalledWith(105, START + 4 * DAY, seriesOf(chart, 'Line'));
+    expect(chart.setCrosshairPosition).toHaveBeenLastCalledWith(
+      105,
+      START + 4 * DAY,
+      seriesOf(chart, 'Line'),
+    );
   });
 });

@@ -1,3 +1,4 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
 import { BellPlus, BellRing, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 import { useUiStore } from '../../app/uiStore';
@@ -7,7 +8,6 @@ import { IconButton } from '../../components/ui/IconButton';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { Switch } from '../../components/ui/Switch';
-import type { PriceAlert } from '../../domain/types';
 import {
   ALERT_STATUS_LABEL,
   alertStatus,
@@ -57,7 +57,8 @@ export function SymbolAlertsCard({ symbol }: { symbol: string }) {
     >
       <AlertsBody symbol={symbol} alerts={mine} status={status} error={error} />
       <p className="stock-card__footnote">
-        Checked against the latest trade price. Buy and Sell tags are labels only; Aperture never places trades.
+        Checked against the latest trade price. Buy and Sell tags are labels only; Aperture never places
+        trades.
       </p>
     </StockCard>
   );

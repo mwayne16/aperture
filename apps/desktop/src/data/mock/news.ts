@@ -1,4 +1,4 @@
-import type { NewsItem } from '../../domain/types';
+import type { NewsItem } from '@aperture/shared/news';
 import type { InstrumentProfile } from './instruments';
 import { createPrng, hashString } from './random';
 
@@ -31,7 +31,11 @@ const TEMPLATES: readonly ((name: string, symbol: string) => { headline: string;
 ];
 
 /** Up to `limit` simulated items about `profiles`, newest first, as of `now`. */
-export function simulatedNews(profiles: readonly InstrumentProfile[], limit: number, now: number): NewsItem[] {
+export function simulatedNews(
+  profiles: readonly InstrumentProfile[],
+  limit: number,
+  now: number,
+): NewsItem[] {
   // ** Rounding to the hour keeps the list stable between requests instead of reshuffling each call.
   const hour = Math.floor(now / HOUR_MS) * HOUR_MS;
   const items: NewsItem[] = [];

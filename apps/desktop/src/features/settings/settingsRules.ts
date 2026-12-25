@@ -1,4 +1,4 @@
-import { CHART_RANGES, type ChartRange } from '../../domain/types';
+import { CHART_RANGES, type ChartRange } from '@aperture/shared/marketData';
 
 const CHART_STYLES = ['candles', 'line'] as const;
 type ChartStyle = (typeof CHART_STYLES)[number];

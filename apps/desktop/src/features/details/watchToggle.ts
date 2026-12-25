@@ -1,5 +1,5 @@
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { MAX_WATCHLIST_SYMBOLS, normalizeSymbol } from '@aperture/shared/symbols';
-import type { Watchlist } from '../../domain/types';
 
 /** What the stock page's watch (star) toggle shows for a symbol and the watchlist. */
 
@@ -19,15 +19,23 @@ export interface WatchView {
 export function watchView(status: LoadStatus, list: Watchlist | null, symbol: string): WatchView {
   const unavailable = (hint: string): WatchView => ({ action: null, watching: false, label: 'Watch', hint });
   if (!list) {
-    if (status === 'error') return unavailable("Your watchlist couldn't be loaded, so nothing can be added right now.");
+    if (status === 'error')
+      return unavailable("Your watchlist couldn't be loaded, so nothing can be added right now.");
     return unavailable('Loading your watchlist…');
   }
   const key = normalizeSymbol(symbol);
   if (list.symbols.some((s) => normalizeSymbol(s) === key)) {
-    return { action: 'remove', watching: true, label: 'Watching', hint: `Remove ${symbol} from your watchlist` };
+    return {
+      action: 'remove',
+      watching: true,
+      label: 'Watching',
+      hint: `Remove ${symbol} from your watchlist`,
+    };
   }
   if (list.symbols.length >= MAX_WATCHLIST_SYMBOLS) {
-    return unavailable(`Your watchlist is full (${MAX_WATCHLIST_SYMBOLS} symbols max). Remove a symbol to add ${symbol}.`);
+    return unavailable(
+      `Your watchlist is full (${MAX_WATCHLIST_SYMBOLS} symbols max). Remove a symbol to add ${symbol}.`,
+    );
   }
   return { action: 'add', watching: false, label: 'Watch', hint: `Add ${symbol} to your watchlist` };
 }

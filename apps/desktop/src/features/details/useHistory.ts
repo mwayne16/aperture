@@ -1,7 +1,7 @@
+import type { ChartRange, HistoryResult } from '@aperture/shared/marketData';
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
 import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
-import type { ChartRange, HistoryResult } from '../../domain/types';
 import { historyCache, historyTtlMs, isAbortError } from './historyCache';
 
 export type HistoryView =

@@ -1,4 +1,4 @@
-import type { AssetClass } from '../domain/types';
+import type { AssetClass } from '@aperture/shared/marketData';
 import { decodeParam, DISCOVER_TAB_LABELS, isDiscoverTab, paths, type DiscoverTab } from './routes';
 
 export interface Crumb {
@@ -25,7 +25,10 @@ export function breadcrumbsFor(path: string, { assetClass }: CrumbLookups): Crum
       return [{ label: 'Dashboard' }];
     case 'discover': {
       const tab = decodeParam(param);
-      return [{ label: 'Discover', href: paths.discover() }, { label: DISCOVER_TAB_LABELS[isDiscoverTab(tab) ? tab : 'stocks'] }];
+      return [
+        { label: 'Discover', href: paths.discover() },
+        { label: DISCOVER_TAB_LABELS[isDiscoverTab(tab) ? tab : 'stocks'] },
+      ];
     }
     case 'watchlist':
       return [{ label: 'Watchlist' }];

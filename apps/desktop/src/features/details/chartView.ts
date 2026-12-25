@@ -1,5 +1,5 @@
+import type { ChartRange } from '@aperture/shared/marketData';
 import { create } from 'zustand';
-import type { ChartRange } from '../../domain/types';
 import { useSettingsStore } from '../settings/settingsStore';
 import type { ChartStyle } from './chartData';
 

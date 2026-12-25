@@ -1,6 +1,6 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../data/api';
-import type { PriceAlert } from '../../domain/types';
 import {
   armedAfterSave,
   createFormValues,

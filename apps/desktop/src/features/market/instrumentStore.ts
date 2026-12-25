@@ -1,9 +1,9 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { useConnectionStore } from '../../data/connectionStore';
 import { api } from '../../data/dataLayer';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { Instrument } from '../../domain/types';
 
 /**
  * Instrument details (company name, exchange) by symbol, so table rows can label symbols.

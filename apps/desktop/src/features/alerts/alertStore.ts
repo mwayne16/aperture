@@ -1,8 +1,8 @@
+import type { AlertEvent, CreateAlertInput, PriceAlert, UpdateAlertInput } from '@aperture/shared/alerts';
 import { create } from 'zustand';
 import { showToast } from '../../components/ui/toastStore';
 import { isApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
-import type { AlertEvent, CreateAlertInput, PriceAlert, UpdateAlertInput } from '../../domain/types';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 

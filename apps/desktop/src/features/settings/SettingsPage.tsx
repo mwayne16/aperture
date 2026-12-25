@@ -1,3 +1,4 @@
+import { CHART_RANGES, type ChartRange } from '@aperture/shared/marketData';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { version } from '../../../package.json';
@@ -13,7 +14,6 @@ import { useTheme, type ThemePreference } from '../../components/ui/theme';
 import { showToast } from '../../components/ui/toastStore';
 import { useConnection } from '../../data/connectionStore';
 import { SIMULATED } from '../../data/dataSource';
-import { CHART_RANGES, type ChartRange } from '../../domain/types';
 import { useNotificationStore } from '../notifications/notificationStore';
 import { describeConnection } from '../shell/connectionStatus';
 import { resetDemoAndReload } from '../shell/resetDemo';

@@ -1,6 +1,7 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { describe, expect, it } from 'vitest';
+import type { ConnectionInfo } from '../../data/realtime';
 import { INITIAL_CONNECTION } from '../../data/connectionStore';
-import type { ConnectionInfo, Quote } from '../../domain/types';
 import {
   connectionNotice,
   flashDirection,

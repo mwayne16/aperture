@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { ConnectionInfo, ConnectionState } from '../../data/realtime';
 import { INITIAL_CONNECTION } from '../../data/connectionStore';
-import type { ConnectionInfo, ConnectionState } from '../../domain/types';
 import {
   FLAP_WINDOW_MS,
   formatDuration,

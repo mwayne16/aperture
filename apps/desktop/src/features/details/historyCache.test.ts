@@ -1,6 +1,6 @@
+import type { ChartRange, HistoryResult } from '@aperture/shared/marketData';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../data/api';
-import type { ChartRange, HistoryResult } from '../../domain/types';
 import { createHistoryCache, historyTtlMs, isAbortError } from './historyCache';
 
 interface Call {

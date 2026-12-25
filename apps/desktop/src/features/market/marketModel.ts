@@ -1,4 +1,5 @@
-import type { ConnectionInfo, ConnectionState, DataStatus, Quote } from '../../domain/types';
+import type { DataStatus, Quote } from '@aperture/shared/marketData';
+import type { ConnectionInfo, ConnectionState } from '../../data/realtime';
 import { connectionPeer } from '../shell/connectionStatus';
 
 /** Pure rules behind the market table: ordering, keyboard navigation, flashes and status display. */

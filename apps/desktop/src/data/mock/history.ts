@@ -1,7 +1,7 @@
+import type { Bar, BarTimeframe } from '@aperture/shared/marketData';
 import dayjs, { type Dayjs } from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import type { Bar, BarTimeframe } from '../../domain/types';
 import { roundPrice } from './priceModel';
 import { createPrng, hashString } from './random';
 
@@ -140,7 +140,11 @@ function weeklySlots(startMs: number, endMs: number, continuous: boolean): Slot[
 
 function monthlySlots(startMs: number, endMs: number, continuous: boolean): Slot[] {
   const slots: Slot[] = [];
-  for (let month = dayjs.utc(startMs).startOf('month'); month.valueOf() <= endMs; month = month.add(1, 'month')) {
+  for (
+    let month = dayjs.utc(startMs).startOf('month');
+    month.valueOf() <= endMs;
+    month = month.add(1, 'month')
+  ) {
     if (continuous) {
       slots.push(periodSlot(month));
       continue;

@@ -1,9 +1,9 @@
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { create } from 'zustand';
 import { showToast } from '../../components/ui/toastStore';
 import { isApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { Watchlist } from '../../domain/types';
 import { checkWatchlistSymbol, isPermutation, reinsertAt, undoReorder } from './watchlistRules';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -61,7 +61,10 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
 
   // Adopts the server's copy once no other write is in flight. Until then only this write's own
   // change is applied, so a response can't undo optimistic changes still pending.
-  function settle(server: Watchlist, ownChange: (symbols: string[]) => string[] = (symbols) => symbols): void {
+  function settle(
+    server: Watchlist,
+    ownChange: (symbols: string[]) => string[] = (symbols) => symbols,
+  ): void {
     pendingWrites -= 1;
     if (pendingWrites <= 0) {
       pendingWrites = 0;

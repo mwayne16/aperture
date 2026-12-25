@@ -1,4 +1,4 @@
-import type { Bar } from '../../domain/types';
+import type { Bar } from '@aperture/shared/marketData';
 
 /**
  * Statistics the stock page derives from daily history, since the provider has no fundamentals:
@@ -21,7 +21,10 @@ function isPrice(value: number | null | undefined): value is number {
  * last) so the current price never falls outside its own range. Null when no bar has a valid price:
  * live prices alone would pass today's range off as the whole period's.
  */
-export function priceRange(bars: readonly Bar[], extra: readonly (number | null | undefined)[] = []): PriceRange | null {
+export function priceRange(
+  bars: readonly Bar[],
+  extra: readonly (number | null | undefined)[] = [],
+): PriceRange | null {
   let low = Infinity;
   let high = -Infinity;
   const include = (value: number | null | undefined) => {

@@ -1,5 +1,5 @@
+import type { AlertCondition, AlertEvent, AlertTag, PriceAlert } from '@aperture/shared/alerts';
 import { isConditionMet } from '@aperture/shared/alertEngine';
-import type { AlertCondition, AlertEvent, AlertTag, PriceAlert } from '../../domain/types';
 import { formatClock, formatDateTime, formatPercent, formatPrice } from '../../lib/format';
 
 /**

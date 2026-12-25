@@ -1,4 +1,4 @@
-import type { AssetClass } from '../../domain/types';
+import type { AssetClass } from '@aperture/shared/marketData';
 import { MARKET_SESSION_LABELS, marketSession } from '../shell/marketSession';
 
 /** How an instrument's kind, trading hours and data source read on the stock page. */

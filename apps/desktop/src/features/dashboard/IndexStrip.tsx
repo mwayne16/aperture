@@ -1,8 +1,8 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { Link } from 'wouter';
 import { paths } from '../../app/routes';
 import { cx } from '../../components/ui/cx';
 import { Skeleton } from '../../components/ui/Skeleton';
-import type { Quote } from '../../domain/types';
 import { changeDirection, formatChange, formatPercent, formatPrice } from '../../lib/format';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
 import { Sparkline } from '../discover/Sparkline';
