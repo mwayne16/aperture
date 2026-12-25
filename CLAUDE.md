@@ -33,11 +33,17 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   status, alert events, validated messages, focus and viewed symbols in live demand, recovery by snapshot
   on subscribe: **merged 2026-11-21** (PR #9), plus fixes from the first real Alpaca data (PR #10).
   (3) Native desktop notifications through the Electron bridge: PR #11.
-- Phase 5 (frontend integration): **built 2026-12-24 on `feat/live-data-client`.** The app runs on the server's
+- Phase 5 (frontend integration): **merged 2026-12-24** (PR #12). The app runs on the server's
   HTTP API and `/realtime`; simulation is a separate demo mode. Walked against real Alpaca data on Dec 24
   after the early close: dashboard, Discover (7,338 stocks), stock and crypto pages, a watchlist change, a BTC
   alert that fired once, and a server stop and restart. Not yet seen: stock ticks during market hours, a
-  real Windows toast. Follow-up: replace the app's copies of the API types with the shared ones.
+  real Windows toast.
+- Phase 6 (testing and reliability): **built 2026-12-24 on `feat/reliability`.** The app uses the shared API types.
+  New tests run the compiled server as its own process and break real PostgreSQL and Redis connections through
+  a proxy; what they found is fixed (see "Outages" below). The app contains rendering errors and crashes,
+  failed loads recover without a click, and all windows show the same lists. Walked with the real server and
+  Alpaca data: database down and frozen, internet cut, server restarted, two windows. In the built app, 124
+  price updates a second cost no frames and typing still answered within 40 ms.
 - Track phase status in this section. Update it whenever a phase is approved or completed.
 
 ## Product decisions that override the plan
@@ -156,8 +162,10 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     5 minutes; rejected keys (`retryable: false`) are never retried. The adapter reports "disconnected" only
     when no retry follows (the SDK sets "waiting to reconnect" in the same tick).
   - Watchlist and alert services take an `onChange` callback, called after commit; `refresh()` folds bursts
-    into at most one extra run. `start()` never rejects and runs from `onReady` without blocking `listen`;
-    `stop()` runs in `onClose`, before the database closes.
+    into at most one extra run. `start()` never rejects and runs from `onListen`, once the server has its port, so
+    a second copy started by mistake can't take Alpaca's only connection. `app.ready()` and `inject()` therefore
+    don't start prices or news; tests that need them listen on port 0. `stop()` runs in `onClose`, before the
+    database closes.
   - Stream errors are mapped to our own words (`FAILURES` in `alpacaStream.ts`) because the auth frame
     carries the keys. Tests run the real SDK against `test/fakeAlpacaStream.ts`, a local msgpack server.
 - News (`news/`, plan section 2.6):
@@ -189,8 +197,10 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   `@aperture/shared/realtime`):
   - One path, `/realtime`, JSON messages with a `type`. App to server: `subscribe`/`unsubscribe` (diffs,
     at most 200 symbols per connection), `focus` (symbol or null). Server to app: `quotes`, `status`,
-    `alert`, `alertUpdated`, `error`. Client messages are validated with class-validator DTOs
-    (`realtimeMessages.ts`); a bad one gets an `error` message and the connection stays open.
+    `alert`, `alertUpdated`, `alertDeleted`, `watchlist`, `error`. Client messages are validated with
+    class-validator DTOs (`realtimeMessages.ts`); a bad one gets an `error` message and the connection stays open.
+  - Changes the user saves go to every connection (`onChange` of the watchlist and alert services), because the
+    main window and pop-outs each keep their own copy of the lists.
   - A subscribe answers at once with `latest()` quotes (marked stale when not current); that snapshot is
     the recovery path after a reconnect. Later changes are coalesced per connection into one batch every
     250 ms, one quote per symbol. Status is broadcast only when it changes (ignoring `lastPollAt`).
@@ -215,14 +225,33 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   `RedisNewsCache` falls back to memory. An `error` listener is required (unhandled errors crash the process).
   It retries 10 times with backoff, then every 5 minutes from the `terminated` event; down and back are logged
   once each, by message only. `main.ts` owns the connection; `buildApp` only takes the cache and a readiness
-  view for `/health` (informational, never changes the status code).
+  view for `/health` (informational, never changes the status code). `close()` destroys the connection, because a
+  graceful close waits forever for a frozen Redis.
+- Outages (`resilience/`, tests in `outages.test.ts` and `main.test.ts`):
+  - Requests are limited to 18 s (the app gives up after 20 s) and then answer 503 UNAVAILABLE.
+    `limitRequestTime` does that, because Fastify's `handlerTimeout` stops counting once a request's body has been
+    read, so it never limits POST, PUT or PATCH (fastify/fastify#7348, open on 2026-12-24). `inject` hides that
+    bug, so tests of the limit need real HTTP requests.
+  - Every change the user makes goes through `saveInTime`, which undoes it when it took over 80% of that limit.
+    Otherwise a change reported as failed could be saved once the database responds, just after the app has read
+    its list again. New writes need it too.
+  - Don't add pg's `query_timeout`: after it fires, TypeORM returns the connection to the pool, possibly inside
+    an open transaction, and later writes on it would look saved but never commit.
+  - Live prices and news read the watchlist and alerts through `lastKnownSymbols`, so they keep following the
+    last ones while the database is down. Every 15 s poll round reads them again, and a failed alert load is
+    tried again after 15 s.
+  - Shutdown (`closeInOrder`) takes at most 8 s: Windows gives a closed console window about that long, Docker 10 s.
+  - The server still exits after about 30 s when PostgreSQL can't be reached at startup.
+  - Windows can't deliver signals to a child process, so `main.test.ts` raises them over IPC. `FaultyProxy` cuts,
+    freezes and restores a connection to the test database or Redis.
+  - The Alpaca SDK replaces a connection that stops answering pings (every 10 s, 5 s to answer), e.g. after the
+    computer slept. Its pong wait must be shorter than its ping interval.
 - Lint config: one `eslint.base.js` at the root; each workspace adds its globals and plugins.
 - Shared code: `packages/shared` holds the API contracts and the rules both sides enforce: symbols, alerts,
   the alert engine, chart ranges (`resolveRange`) and the instrument search ranking.
   Each export has a `source` condition pointing at its TypeScript, which the desktop app resolves
   (`customConditions` and Vite `resolve.conditions`), so it never needs the package built. The server
-  resolves `dist` through its project reference. The app still keeps its own copies of the API types;
-  `domain/contracts.test.ts` fails typecheck when they drift.
+  resolves `dist` through its project reference.
 - Persistence (verified at runtime 2026-11-14 with TypeORM 1.1.3, pg 8.23, Postgres 18.7):
   - Entities and migrations are listed explicitly in `db/dataSource.ts`, never found by glob.
     `synchronize` stays off everywhere. The server runs pending migrations at startup.
@@ -274,9 +303,13 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     `com.aperture.desktop`, so the installer (packaging, Phase 7) must create its shortcut with that id.
   - The smoke test checks the round trip in a built app (`APERTURE_SMOKE_TEST=1` swaps in a recorder that
     clicks at once): a malformed request is refused and the valid one opens `#/symbol/MSFT`. It also runs a
-    stand-in server and checks that HTTP and the WebSocket arrive from `app://aperture`.
-- `domain/`: the app's copies of the API types (`types.ts`), checked by `contracts.test.ts`. The alert engine,
-  chart ranges and search ranking live in `packages/shared`.
+    stand-in server and checks that HTTP and the WebSocket arrive from `app://aperture`, and crashes the page
+    process on purpose, which must bring both windows back.
+- Failures in the UI: `components/ui/ErrorBoundary.tsx` wraps the app, each page, each dashboard card and the chart,
+  so a rendering error replaces only that part. The main process reloads a window whose page process died, at
+  most three times a minute, then asks (`crashRecovery.ts`).
+- API types, the alert engine, chart ranges and search ranking come from `packages/shared`. `ConnectionInfo` is
+  the app's own (`data/realtime.ts`).
 - `lib/`: formatting and small utilities.
 - `data/api.ts` and `data/realtime.ts`: the interfaces the UI uses. `data/live/` implements them on the server's HTTP
   API and `/realtime`; `data/mock/` implements them with labeled simulated data. `data/dataSource.ts` picks once,
@@ -286,8 +319,14 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   - "Connected" starts at the server's first `status` message; the client then resubscribes and resends focus.
     Before the first success it stays `connecting`, so starting ahead of the server isn't logged as an outage.
     Retries back off from 1 s to 30 s; a drop marks quotes stale.
-  - After a reconnect, `app/serverSync.ts` reloads the watchlist, alerts and trigger history, and failed requests
-    retry themselves (`useRetryOnReconnect`). Triggers missed while closed go to the inbox (`missedTriggers.ts`).
+  - After a reconnect, `app/serverSync.ts` reloads the watchlist, alerts and trigger history. While connected it
+    retries failed loads every 10 s, because a database outage doesn't drop the WebSocket. Automatic loads are
+    `quiet`: what is on screen stays until the answer arrives. Triggers missed while closed go to the inbox
+    (`missedTriggers.ts`).
+  - Changes pushed from other windows go through `applyServerUpdate` and `applyServerDelete` in the stores. They
+    never replace a newer copy or a change still in flight, and a load in flight starts over.
+  - Other failed requests retry when the connection returns or the server reports a change in its market data
+    (`useRetryOnRecovery` in `data/recovery.ts`).
   - Pages poll at the server's own cache pace, and charts and price lines reload when their data expires.
 - The packaged app is served from `app://aperture` (`electron/rendererFiles.ts`), not `file://`, whose origin is
   `null` like any sandboxed page's. `APERTURE_SERVER_URL` (loopback only) changes the server address.

@@ -127,8 +127,8 @@ Build and try the packaged app:
 npm run build --workspace @aperture/desktop
 npm run start --workspace @aperture/desktop
 
-# Launch the build against a stand-in server, check the UI, the server connection, notifications and a
-# pop-out window, and exit
+# Launch the build against a stand-in server, check the UI, the server connection, notifications, a
+# pop-out window and recovery from a crash, and exit
 npm run smoke --workspace @aperture/desktop
 ```
 
@@ -150,7 +150,7 @@ The backend listens on `127.0.0.1:4100`. Request and response types live in `pac
 error uses one shape, `{ "error": { "code", "message", "details": [{ "field", "message" }] } }`, with
 the codes `VALIDATION_ERROR` (400), `FORBIDDEN` (403, a web page other than the app),
 `NOT_FOUND` (404), `CONFLICT` (409), `PROVIDER_ERROR` (502, the market-data provider failed or rejected the
-keys), `UNAVAILABLE` (503, e.g. the database is down or market data isn't configured) and `INTERNAL` (500). Unknown fields and query parameters are rejected.
+keys), `UNAVAILABLE` (503, e.g. the database is down or too slow, or market data isn't configured) and `INTERNAL` (500). Unknown fields and query parameters are rejected.
 
 | Method and path | Does |
 | --- | --- |
@@ -288,9 +288,30 @@ Live prices:
   minutes. Rejected keys aren't retried until you fix them and restart. `GET /market-data/status` explains
   each case in plain words.
 
+## When something is down
+
+Each part can fail without taking the rest with it, and nothing needs a restart afterwards.
+
+| What is down | What you notice | How it recovers |
+| --- | --- | --- |
+| PostgreSQL | The watchlist and alerts can't be changed, or loaded if the app has just started. Prices, charts and news keep working. `GET /health` answers 503 | The app tries again every 10 seconds. Alerts can't fire meanwhile; one whose price is still past its target fires once the database is back |
+| Redis | Nothing. News is served from memory | The server reconnects by itself |
+| Alpaca, or your internet connection | Prices turn stale and the status bar says why. Charts that weren't loaded yet show an error | The server reconnects (see [Live prices](#market-data)). Failed charts and details then load by themselves |
+| The server | The last prices stay on screen, marked stale | The app reconnects with growing delays, up to 30 seconds, and loads everything again |
+| One page or chart | Only that part shows an error, with a button to try again | Opening another page also clears it |
+| A whole window | It goes blank for a moment | It reloads by itself and shows the same page, at most three times a minute. After that it asks first |
+
+- **Time limits:** a request gets an answer within 18 seconds and a health check within 2, even if
+  PostgreSQL accepts connections but no longer responds. A change that takes too long is
+  undone instead of being saved after the app has reported a failure.
+- **Starting:** an invalid setting, a database that can't be reached or a port that is already in use stops the
+  server with a line that says what to do.
+- **Stopping:** Ctrl+C finishes running requests and closes every connection, for at most 8 seconds. A second
+  Ctrl+C stops at once. The exit code is 0 after a clean stop and 1 otherwise.
+
 ## Realtime connection
 
-The app keeps one WebSocket open to `ws://127.0.0.1:4100/realtime`. Messages are JSON objects with a
+Each app window keeps one WebSocket open to `ws://127.0.0.1:4100/realtime`. Messages are JSON objects with a
 `type`; the types are in `packages/shared/src/realtime.ts`.
 
 | From | Message | Does |
@@ -301,7 +322,9 @@ The app keeps one WebSocket open to `ws://127.0.0.1:4100/realtime`. Messages are
 | Server | `{ type: 'quotes', quotes }` | Changed quotes, at most one per symbol, batched every 250 ms; quotes that aren't current are marked `stale` |
 | Server | `{ type: 'status', status }` | The market-data status, as `GET /market-data/status` returns it; sent on connect and when it changes |
 | Server | `{ type: 'alert', event }` | An alert fired; sent once per trigger |
-| Server | `{ type: 'alertUpdated', alert }` | An alert's saved state after it fired or re-armed |
+| Server | `{ type: 'alertUpdated', alert }` | An alert's saved state after it fired or re-armed, or after the user created or changed it in any window |
+| Server | `{ type: 'alertDeleted', id }` | The user deleted an alert in any window |
+| Server | `{ type: 'watchlist', watchlist }` | The watchlist after the user changed it in any window |
 | Server | `{ type: 'error', message }` | A message from the app was invalid; the connection stays open |
 
 - Symbols a connection subscribes to join what the server watches, after the watchlist, the open page and
