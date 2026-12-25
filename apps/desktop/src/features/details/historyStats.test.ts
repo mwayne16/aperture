@@ -1,5 +1,5 @@
+import type { Bar } from '@aperture/shared/marketData';
 import { describe, expect, it } from 'vitest';
-import type { Bar } from '../../domain/types';
 import { averageDailyVolume, priceRange, rangePosition } from './historyStats';
 
 const DAY = 86_400;
@@ -21,7 +21,10 @@ describe('priceRange', () => {
 
   it('skips values that are not prices', () => {
     const broken = { ...bar(1, 0, Number.NaN) };
-    expect(priceRange([bar(0, 10, 12), broken], [Number.POSITIVE_INFINITY, -3])).toEqual({ low: 10, high: 12 });
+    expect(priceRange([bar(0, 10, 12), broken], [Number.POSITIVE_INFINITY, -3])).toEqual({
+      low: 10,
+      high: 12,
+    });
   });
 
   it('is null without any price', () => {

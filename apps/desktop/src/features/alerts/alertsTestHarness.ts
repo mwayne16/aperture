@@ -1,3 +1,4 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { act } from '@testing-library/react';
 import { useUiStore } from '../../app/uiStore';
 import { dismissAllToasts, useToastStore } from '../../components/ui/toastStore';
@@ -5,7 +6,6 @@ import { INITIAL_CONNECTION, useConnectionStore } from '../../data/connectionSto
 import { resetDemoData } from '../../data/dataLayer';
 import { useQuoteStore } from '../../data/quoteStore';
 import { resetSimulation, updateSimulation } from '../../data/simulationStore';
-import type { Quote } from '../../domain/types';
 import { useAlertStore } from './alertStore';
 
 /** Test-only helpers shared by the alerts component tests. */

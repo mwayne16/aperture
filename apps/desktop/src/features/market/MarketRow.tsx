@@ -1,3 +1,4 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { useSortable } from '@dnd-kit/sortable';
 import { ArrowDown, ArrowUp, BellPlus, Ellipsis, GripVertical, Trash2 } from 'lucide-react';
 import { memo, type KeyboardEvent, type MouseEvent } from 'react';
@@ -9,7 +10,6 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { useConnectionStore } from '../../data/connectionStore';
 import { useQuote } from '../../data/quoteStore';
-import type { Quote } from '../../domain/types';
 import { changeDirection, formatChange, formatPercent, formatPrice, formatVolume } from '../../lib/format';
 import { Sparkline } from '../discover/Sparkline';
 import { useInstrument } from './instrumentStore';
@@ -91,7 +91,10 @@ export const MarketRow = memo(function MarketRow({
       aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown"
       className={cx('market-row', status.dimmed && 'is-dimmed', isDragging && 'is-dragging')}
       // ** Only the vertical offset applies, so a dragged row stays in its column.
-      style={{ transform: transform ? `translate3d(0, ${Math.round(transform.y)}px, 0)` : undefined, transition }}
+      style={{
+        transform: transform ? `translate3d(0, ${Math.round(transform.y)}px, 0)` : undefined,
+        transition,
+      }}
       onClick={onClick}
       onKeyDown={onKeyDown}
       onFocus={(event) => {

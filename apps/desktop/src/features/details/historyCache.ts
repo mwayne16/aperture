@@ -1,7 +1,7 @@
+import type { BarTimeframe, ChartRange, HistoryResult } from '@aperture/shared/marketData';
 import { ApiError, isApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { BarTimeframe, ChartRange, HistoryResult } from '../../domain/types';
 import { isIntradayTimeframe } from './chartFormat';
 
 /**

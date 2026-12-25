@@ -1,8 +1,9 @@
+import type { CreateAlertInput } from '@aperture/shared/alerts';
+import { type Bar, CHART_RANGES, type ChartRange } from '@aperture/shared/marketData';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveRange } from '@aperture/shared/chartRanges';
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT } from '@aperture/shared/instrumentSearch';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
-import { CHART_RANGES, type Bar, type ChartRange, type CreateAlertInput } from '../../domain/types';
 import { isApiError, type ApiError, type ApiErrorCode } from '../api';
 import type { SimulationState } from '../simulation';
 import { RETENTION_FLOOR_MS } from './history';

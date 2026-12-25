@@ -1,5 +1,7 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
+import type { Quote } from '@aperture/shared/marketData';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AlertEvent, ConnectionInfo, PriceAlert, Quote } from '../../domain/types';
+import type { ConnectionInfo } from '../realtime';
 import { DEFAULT_SIMULATION, STALE_AFTER_MS, type SimulationState } from '../simulation';
 import { createMockMarket } from './market';
 import { createMockApi } from './mockApi';

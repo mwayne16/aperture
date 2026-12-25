@@ -1,6 +1,6 @@
 /** Adversarial checks of the mock HTTP API against the data-layer spec. */
+import { CHART_RANGES, type ChartRange } from '@aperture/shared/marketData';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHART_RANGES, type ChartRange } from '../../domain/types';
 import { isApiError, type ApiError, type ApiErrorCode } from '../api';
 import type { SimulationState } from '../simulation';
 import { INSTRUMENTS } from './instruments';
@@ -199,7 +199,9 @@ describe('getHistory', () => {
     // ** Bar counts depend on the asset class and listing year, not the symbol, so the earliest- and
     // latest-listed instrument of each class cover every case without generating all of them.
     const sample = (['stock', 'etf', 'crypto'] as const).flatMap((assetClass) => {
-      const group = INSTRUMENTS.filter((i) => i.assetClass === assetClass).sort((a, b) => a.listedYear - b.listedYear);
+      const group = INSTRUMENTS.filter((i) => i.assetClass === assetClass).sort(
+        (a, b) => a.listedYear - b.listedYear,
+      );
       return [group[0]!, group.at(-1)!];
     });
     for (const nowMs of nows) {

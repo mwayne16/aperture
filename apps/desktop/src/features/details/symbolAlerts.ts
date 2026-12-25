@@ -1,5 +1,5 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { PriceAlert } from '../../domain/types';
 import { sortAlerts } from '../alerts/alertDisplay';
 
 /** One symbol's alerts in the alerts table's order: above before below, then by target price. */

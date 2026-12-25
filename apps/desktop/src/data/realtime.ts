@@ -1,4 +1,24 @@
-import type { AlertEvent, ConnectionInfo, PriceAlert, Quote } from '../domain/types';
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
+import type { Quote } from '@aperture/shared/marketData';
+
+/** State of the app's realtime connection to the server. */
+export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+export interface ConnectionInfo {
+  state: ConnectionState;
+  /** Name of the upstream feed, e.g. "Alpaca IEX" or "Simulated feed". */
+  feedName: string;
+  /** True when the feed is simulated. The UI must show a visible marker whenever this is true. */
+  simulated: boolean;
+  /** Epoch ms of the last message received from the server, or null if none yet. */
+  lastMessageAt: number | null;
+  /** Reconnect attempt count while reconnecting, else 0. */
+  reconnectAttempt: number;
+  /** Epoch ms of the next reconnect attempt while reconnecting, else null. */
+  nextRetryAt: number | null;
+  /** Human-readable reason for the last disconnect or error, if any. */
+  error: string | null;
+}
 
 export type Unsubscribe = () => void;
 

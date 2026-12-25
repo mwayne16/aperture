@@ -1,5 +1,5 @@
+import type { AssetClass, Instrument } from '@aperture/shared/marketData';
 import { api } from '../../data/dataLayer';
-import type { AssetClass, Instrument } from '../../domain/types';
 
 /**
  * The instruments of each asset class, loaded once per session: the universe changes far less often

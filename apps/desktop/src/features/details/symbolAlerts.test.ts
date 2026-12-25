@@ -1,8 +1,13 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
 import { describe, expect, it } from 'vitest';
-import type { PriceAlert } from '../../domain/types';
 import { alertsForSymbol } from './symbolAlerts';
 
-function alert(id: string, symbol: string, condition: PriceAlert['condition'], targetPrice: number): PriceAlert {
+function alert(
+  id: string,
+  symbol: string,
+  condition: PriceAlert['condition'],
+  targetPrice: number,
+): PriceAlert {
   return {
     id,
     symbol,

@@ -1,5 +1,5 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { api } from '../../data/dataLayer';
-import type { AlertEvent } from '../../domain/types';
 import { useAlertStore } from '../alerts/alertStore';
 import { alertNotification } from './alertNotification';
 import { useNotificationStore } from './notificationStore';

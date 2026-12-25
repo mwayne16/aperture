@@ -1,6 +1,13 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { describe, expect, it } from 'vitest';
-import type { Quote } from '../../domain/types';
-import { awaitingQuote, connectionNotice, describeStatus, liveLine, quoteStats, quoteTime } from './quoteView';
+import {
+  awaitingQuote,
+  connectionNotice,
+  describeStatus,
+  liveLine,
+  quoteStats,
+  quoteTime,
+} from './quoteView';
 
 function quote(overrides: Partial<Quote> = {}): Quote {
   return {
@@ -114,7 +121,9 @@ describe('connectionNotice', () => {
   });
 
   it('explains what is shown while the feed is down', () => {
-    expect(connectionNotice('disconnected', true)).toBe('The feed is disconnected. Showing the last quote received.');
+    expect(connectionNotice('disconnected', true)).toBe(
+      'The feed is disconnected. Showing the last quote received.',
+    );
     expect(connectionNotice('reconnecting', false)).toBe('Reconnecting to the feed. No quote yet.');
   });
 });

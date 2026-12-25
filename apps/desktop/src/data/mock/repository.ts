@@ -1,5 +1,6 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { MAX_WATCHLIST_SYMBOLS, validateSymbol } from '@aperture/shared/symbols';
-import type { PriceAlert, Watchlist } from '../../domain/types';
 import type { Unsubscribe } from '../realtime';
 import { buildSeedData, type SeedData } from './seed';
 

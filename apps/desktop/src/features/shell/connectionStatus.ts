@@ -1,4 +1,5 @@
-import type { ConnectionInfo, DataStatus } from '../../domain/types';
+import type { DataStatus } from '@aperture/shared/marketData';
+import type { ConnectionInfo } from '../../data/realtime';
 import { formatAge } from '../../lib/format';
 
 /** Feed-wide freshness of the quotes on screen. 'none' means no subscribed symbol has a usable quote. */

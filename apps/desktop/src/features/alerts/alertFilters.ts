@@ -1,7 +1,7 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import type { AlertEvent, PriceAlert } from '../../domain/types';
 import { ALERT_TIME_ZONE, alertStatus, type AlertStatus } from './alertDisplay';
 
 dayjs.extend(utc);
@@ -35,7 +35,9 @@ interface AlertFilter {
 export function filterAlerts(alerts: readonly PriceAlert[], filter: AlertFilter): PriceAlert[] {
   return alerts.filter(
     (alert) =>
-      (filter.status === 'all' || alertStatus(alert) === filter.status || filter.keep?.has(alert.id) === true) &&
+      (filter.status === 'all' ||
+        alertStatus(alert) === filter.status ||
+        filter.keep?.has(alert.id) === true) &&
       matchesSymbol(alert.symbol, filter.query),
   );
 }

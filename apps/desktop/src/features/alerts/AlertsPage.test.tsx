@@ -1,3 +1,4 @@
+import type { AlertEvent } from '@aperture/shared/alerts';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -8,7 +9,6 @@ import { useUiStore } from '../../app/uiStore';
 import { INITIAL_CONNECTION, useConnectionStore } from '../../data/connectionStore';
 import { api } from '../../data/dataLayer';
 import { updateSimulation } from '../../data/simulationStore';
-import type { AlertEvent } from '../../domain/types';
 import { AlertDialogHost } from './AlertDialogHost';
 import { AlertsPage } from './AlertsPage';
 import { useAlertStore } from './alertStore';
@@ -251,7 +251,11 @@ describe('AlertsPage alert table', () => {
     const { user } = await loadAndRender();
     await user.click(within(row('TSLA')).getByRole('button', { name: /^Actions for TSLA/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
-    expect(useUiStore.getState().alertDialog).toEqual({ open: true, mode: 'edit', alertId: 'alert-seed-tsla' });
+    expect(useUiStore.getState().alertDialog).toEqual({
+      open: true,
+      mode: 'edit',
+      alertId: 'alert-seed-tsla',
+    });
   });
 
   it('deletes after confirmation and moves focus to the next row', async () => {
@@ -348,7 +352,9 @@ describe('AlertsPage trigger history', () => {
     );
 
     await user.type(screen.getByRole('searchbox', { name: 'Filter by symbol' }), 'nv');
-    expect(within(screen.getByRole('table', { name: /Trigger history/ })).getAllByRole('row')).toHaveLength(2);
+    expect(within(screen.getByRole('table', { name: /Trigger history/ })).getAllByRole('row')).toHaveLength(
+      2,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Clear history' }));
     expect(screen.getByText('No triggers yet')).toBeInTheDocument();

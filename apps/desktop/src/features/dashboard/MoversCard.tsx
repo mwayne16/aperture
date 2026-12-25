@@ -1,3 +1,4 @@
+import type { MarketMovers, Quote } from '@aperture/shared/marketData';
 import { TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
@@ -6,7 +7,6 @@ import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SegmentedControl, type SegmentedOption } from '../../components/ui/SegmentedControl';
 import { api } from '../../data/dataLayer';
-import type { MarketMovers, Quote } from '../../domain/types';
 import { changeDirection, formatPercent, formatPrice, formatVolume } from '../../lib/format';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
 import { usePolledRequest } from '../discover/usePolledRequest';

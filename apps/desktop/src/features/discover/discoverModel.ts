@@ -1,5 +1,5 @@
-import type { QuoteSummary } from '@aperture/shared/marketData';
-import type { Instrument, Watchlist } from '../../domain/types';
+import type { Instrument, QuoteSummary } from '@aperture/shared/marketData';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
 
 /**

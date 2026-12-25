@@ -1,3 +1,4 @@
+import type { AlertCondition, AlertTag, PriceAlert } from '@aperture/shared/alerts';
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useUiStore, type AlertDialogState } from '../../app/uiStore';
@@ -12,7 +13,6 @@ import { isApiError } from '../../data/api';
 import { useConnectionStore } from '../../data/connectionStore';
 import { useQuote } from '../../data/quoteStore';
 import { validateSymbol } from '@aperture/shared/symbols';
-import type { AlertCondition, AlertTag, PriceAlert } from '../../domain/types';
 import { changeDirection, formatPrice } from '../../lib/format';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
 import { conditionPreview, conditionText, tagLabel } from './alertDisplay';
@@ -335,9 +335,7 @@ function LivePrice({ symbol }: { symbol: string }) {
         {quote.status === 'stale' && ' (stale)'}
         {quote.status === 'delayed' && ' (delayed)'}
       </span>
-      {simulated && (
-        <SimulatedBadge title="Simulated values, not market data" />
-      )}
+      {simulated && <SimulatedBadge title="Simulated values, not market data" />}
     </p>
   );
 }

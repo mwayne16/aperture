@@ -1,6 +1,6 @@
+import type { Bar } from '@aperture/shared/marketData';
 import { describe, expect, it } from 'vitest';
 import { FALLBACK_THEME_COLORS } from '../../components/ui/theme';
-import type { Bar } from '../../domain/types';
 import {
   chartPalette,
   chartableBars,

@@ -1,9 +1,9 @@
+import type { AssetClass } from '@aperture/shared/marketData';
 import { ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link, useLocation } from 'wouter';
 import { breadcrumbsFor, type Crumb } from '../../app/breadcrumbs';
 import { decodeParam } from '../../app/routes';
-import type { AssetClass } from '../../domain/types';
 import { useInstrument } from '../market/instrumentStore';
 import './shell.css';
 
@@ -14,7 +14,11 @@ export function Breadcrumbs() {
   const [location] = useLocation();
   const symbol = decodeParam(SYMBOL_PATH.exec(location)?.[1]);
   // ** Only symbol pages look up an instrument, so other pages never trigger a request.
-  return symbol === null ? <PageCrumbs path={location} assetClass={null} /> : <SymbolCrumbs path={location} symbol={symbol} />;
+  return symbol === null ? (
+    <PageCrumbs path={location} assetClass={null} />
+  ) : (
+    <SymbolCrumbs path={location} symbol={symbol} />
+  );
 }
 
 function SymbolCrumbs({ path, symbol }: { path: string; symbol: string }) {

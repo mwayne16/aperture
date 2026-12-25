@@ -1,3 +1,4 @@
+import { CHART_RANGES, type ChartRange, type HistoryResult } from '@aperture/shared/marketData';
 import { ChartCandlestick, RotateCw, TriangleAlert } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { Button } from '../../components/ui/Button';
@@ -6,7 +7,6 @@ import { SegmentedControl, type SegmentedOption } from '../../components/ui/Segm
 import { Spinner } from '../../components/ui/Spinner';
 import { describeTimeframe } from '@aperture/shared/chartRanges';
 import { useQuote } from '../../data/quoteStore';
-import { CHART_RANGES, type ChartRange, type HistoryResult } from '../../domain/types';
 import type { ChartStyle } from './chartData';
 import { chartSummary, historyStartNote, rangeLabel, rangeName, timeframeForRange } from './chartFormat';
 import { PriceChart } from './PriceChart';
@@ -56,7 +56,13 @@ export function ChartPanel({
     </>
   );
   const ranges = (
-    <SegmentedControl size="sm" aria-label="Chart range" options={RANGE_OPTIONS} value={range} onChange={onRangeChange} />
+    <SegmentedControl
+      size="sm"
+      aria-label="Chart range"
+      options={RANGE_OPTIONS}
+      value={range}
+      onChange={onRangeChange}
+    />
   );
   const styles = onChartStyleChange && (
     <SegmentedControl

@@ -1,5 +1,5 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import { describe, expect, it } from 'vitest';
-import type { AlertEvent, PriceAlert } from '../../domain/types';
 import { filterAlerts, filterEvents, summarizeAlerts } from './alertFilters';
 
 function alert(id: string, symbol: string, patch: Partial<PriceAlert> = {}): PriceAlert {
@@ -36,13 +36,19 @@ describe('filterAlerts', () => {
     expect(ids(filterAlerts(alerts, { status: 'all', query: '' }))).toEqual(ids(alerts));
     expect(ids(filterAlerts(alerts, { status: 'armed', query: '' }))).toEqual(['armed']);
     expect(ids(filterAlerts(alerts, { status: 'waiting', query: '' }))).toEqual(['waiting']);
-    expect(ids(filterAlerts(alerts, { status: 'disabled', query: '' }))).toEqual(['disabled', 'disabled-armed-false']);
+    expect(ids(filterAlerts(alerts, { status: 'disabled', query: '' }))).toEqual([
+      'disabled',
+      'disabled-armed-false',
+    ]);
   });
 
   it('matches the symbol search anywhere in the symbol, ignoring case and spaces', () => {
     expect(ids(filterAlerts(alerts, { status: 'all', query: '  btc ' }))).toEqual(['disabled']);
     expect(ids(filterAlerts(alerts, { status: 'all', query: '/usd' }))).toEqual(['disabled']);
-    expect(ids(filterAlerts(alerts, { status: 'all', query: 'a' }))).toEqual(['armed', 'disabled-armed-false']);
+    expect(ids(filterAlerts(alerts, { status: 'all', query: 'a' }))).toEqual([
+      'armed',
+      'disabled-armed-false',
+    ]);
     expect(filterAlerts(alerts, { status: 'all', query: 'zzz' })).toEqual([]);
   });
 
@@ -53,7 +59,11 @@ describe('filterAlerts', () => {
 
   it('keeps listed ids past the status filter, but not past the search', () => {
     const keep = new Set(['waiting', 'disabled']);
-    expect(ids(filterAlerts(alerts, { status: 'armed', query: '', keep }))).toEqual(['armed', 'waiting', 'disabled']);
+    expect(ids(filterAlerts(alerts, { status: 'armed', query: '', keep }))).toEqual([
+      'armed',
+      'waiting',
+      'disabled',
+    ]);
     expect(ids(filterAlerts(alerts, { status: 'armed', query: 'ms', keep }))).toEqual(['waiting']);
   });
 });
@@ -79,7 +89,13 @@ describe('summarizeAlerts', () => {
       disabled: 2,
       triggeredToday: 0,
     });
-    expect(summarizeAlerts([], lateEvening)).toEqual({ active: 0, armed: 0, waiting: 0, disabled: 0, triggeredToday: 0 });
+    expect(summarizeAlerts([], lateEvening)).toEqual({
+      active: 0,
+      armed: 0,
+      waiting: 0,
+      disabled: 0,
+      triggeredToday: 0,
+    });
   });
 
   it('counts alerts whose last trigger fell on the current US Eastern day', () => {

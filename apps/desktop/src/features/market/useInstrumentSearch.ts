@@ -1,7 +1,7 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
-import type { Instrument } from '../../domain/types';
 import { rememberInstruments } from './instrumentStore';
 
 const SEARCH_DEBOUNCE_MS = 150;
@@ -112,7 +112,13 @@ export function useInstrumentSearch(query: string): InstrumentSearch {
     // ** Older results stay up only while the user extends or trims the same text, so the list
     // doesn't blink on every keystroke but never shows matches for an unrelated earlier query.
     const related = isPrefixRelated(settled.term, term);
-    return { status: 'loading', results: related ? settled.results : NO_RESULTS, error: null, searchNow, lookup };
+    return {
+      status: 'loading',
+      results: related ? settled.results : NO_RESULTS,
+      error: null,
+      searchNow,
+      lookup,
+    };
   }
   return {
     status: settled.error === null ? 'ready' : 'error',

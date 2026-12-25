@@ -1,9 +1,12 @@
+import type { Quote } from '@aperture/shared/marketData';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
+import type { ConnectionInfo } from '../../data/realtime';
 import { decodeParam, routes } from '../../app/routes';
 import { useUiStore } from '../../app/uiStore';
 import { useTheme } from '../../components/ui/theme';
@@ -11,7 +14,6 @@ import { INITIAL_CONNECTION, useConnectionStore } from '../../data/connectionSto
 import { api } from '../../data/dataLayer';
 import { useQuoteStore } from '../../data/quoteStore';
 import { resetSimulation, updateSimulation } from '../../data/simulationStore';
-import type { ConnectionInfo, Quote, Watchlist } from '../../domain/types';
 import { useInstrumentStore } from '../market/instrumentStore';
 import { WatchlistPage } from './WatchlistPage';
 import { useWatchlistStore, type WatchlistState } from './watchlistStore';

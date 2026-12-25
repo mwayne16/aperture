@@ -1,6 +1,6 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { useConnectionStore } from '../../data/connectionStore';
-import type { Instrument } from '../../domain/types';
 import { assetClassLabel, dataSourceNote, sessionNow, tradingHours } from './instrumentInfo';
 import { StockCard } from './StockCard';
 import { useNow } from './useNow';

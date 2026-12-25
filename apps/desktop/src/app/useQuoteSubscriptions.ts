@@ -1,6 +1,6 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
 import { MAX_REALTIME_SUBSCRIPTIONS } from '@aperture/shared/realtime';
 import { useEffect, useMemo } from 'react';
-import type { PriceAlert } from '../domain/types';
 import { realtime } from '../data/dataLayer';
 import { useAlertStore } from '../features/alerts/alertStore';
 import { useWatchlistSymbols } from '../features/watchlists/watchlistStore';

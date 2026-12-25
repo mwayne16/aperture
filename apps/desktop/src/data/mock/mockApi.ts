@@ -1,17 +1,16 @@
+import type { PriceAlert, UpdateAlertInput } from '@aperture/shared/alerts';
+import {
+  type AssetClass,
+  CHART_RANGES,
+  type ChartRange,
+  type HistoryResult,
+  type Quote,
+} from '@aperture/shared/marketData';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import { validateAlertFields } from '@aperture/shared/alertRules';
 import { resolveRange } from '@aperture/shared/chartRanges';
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, searchInstruments } from '@aperture/shared/instrumentSearch';
 import { MAX_WATCHLIST_SYMBOLS, normalizeSymbol, validateSymbol } from '@aperture/shared/symbols';
-import {
-  CHART_RANGES,
-  type AssetClass,
-  type ChartRange,
-  type HistoryResult,
-  type PriceAlert,
-  type Quote,
-  type UpdateAlertInput,
-  type Watchlist,
-} from '../../domain/types';
 import { ApiError, isApiError, type ApiErrorDetail, type MarketApi } from '../api';
 import { generateHistory } from './history';
 import { simulatedNews } from './news';

@@ -1,12 +1,12 @@
-import type { MarketDataStatus } from '@aperture/shared/marketData';
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
+import type { MarketDataStatus, Quote } from '@aperture/shared/marketData';
 import {
   MAX_REALTIME_SUBSCRIPTIONS,
   type RealtimeClientMessage,
   type RealtimeServerMessage,
 } from '@aperture/shared/realtime';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { AlertEvent, ConnectionInfo, PriceAlert, Quote } from '../../domain/types';
-import type { RealtimeClient } from '../realtime';
+import type { ConnectionInfo, RealtimeClient } from '../realtime';
 import { feedProblem } from './feedProblem';
 
 /** Shown until the server names its data feed. */

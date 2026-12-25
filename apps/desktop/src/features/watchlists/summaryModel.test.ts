@@ -1,5 +1,5 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { describe, expect, it } from 'vitest';
-import type { Quote } from '../../domain/types';
 import { newestDataTime, summarizeQuotes } from './summaryModel';
 
 function quote(symbol: string, changePct: number | null, patch: Partial<Quote> = {}): Quote {

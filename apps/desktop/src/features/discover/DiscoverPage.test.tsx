@@ -1,3 +1,4 @@
+import type { Instrument } from '@aperture/shared/marketData';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -10,7 +11,6 @@ import { ApiError } from '../../data/api';
 import { api, resetDemoData } from '../../data/dataLayer';
 import { updateSimulation } from '../../data/simulationStore';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
-import type { Instrument } from '../../domain/types';
 import { resetShellStores } from '../shell/testUtils';
 import { useWatchlistStore } from '../watchlists/watchlistStore';
 import { DiscoverPage } from './DiscoverPage';

@@ -1,9 +1,10 @@
+import type { DataStatus, Quote } from '@aperture/shared/marketData';
 import { act } from '@testing-library/react';
+import type { ConnectionInfo } from '../../data/realtime';
 import { useUiStore } from '../../app/uiStore';
 import { INITIAL_CONNECTION, useConnectionStore } from '../../data/connectionStore';
 import { useQuoteStore } from '../../data/quoteStore';
 import { resetSimulation } from '../../data/simulationStore';
-import type { ConnectionInfo, DataStatus, Quote } from '../../domain/types';
 import { useAlertStore } from '../alerts/alertStore';
 import { useWatchlistStore } from '../watchlists/watchlistStore';
 

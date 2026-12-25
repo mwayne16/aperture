@@ -1,13 +1,13 @@
-import type { ApiError } from '../../data/api';
-import { validateAlertFields } from '@aperture/shared/alertRules';
-import { normalizeSymbol } from '@aperture/shared/symbols';
 import type {
   AlertCondition,
   AlertTag,
   CreateAlertInput,
   PriceAlert,
   UpdateAlertInput,
-} from '../../domain/types';
+} from '@aperture/shared/alerts';
+import type { ApiError } from '../../data/api';
+import { validateAlertFields } from '@aperture/shared/alertRules';
+import { normalizeSymbol } from '@aperture/shared/symbols';
 
 /** Alert dialog form logic: raw field text in, typed API input and per-field errors out. */
 

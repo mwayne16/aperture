@@ -1,3 +1,4 @@
+import type { PriceAlert } from '@aperture/shared/alerts';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -6,7 +7,6 @@ import { useUiStore } from '../../app/uiStore';
 import { ApiError } from '../../data/api';
 import { api } from '../../data/dataLayer';
 import { updateSimulation } from '../../data/simulationStore';
-import type { PriceAlert } from '../../domain/types';
 import { AlertDialogHost } from './AlertDialogHost';
 import { useAlertStore } from './alertStore';
 import { resetAlertsTestState, setQuote, toastTitles } from './alertsTestHarness';

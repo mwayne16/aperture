@@ -1,6 +1,6 @@
+import type { Bar, BarTimeframe, ChartRange, HistoryResult } from '@aperture/shared/marketData';
 import { TickMarkType, type Time } from 'lightweight-charts';
 import { describeTimeframe, resolveRange } from '@aperture/shared/chartRanges';
-import type { Bar, BarTimeframe, ChartRange, HistoryResult } from '../../domain/types';
 import {
   EMPTY_VALUE,
   changeDirection,
@@ -67,7 +67,14 @@ type FormatKind = 'date' | 'dateTime' | 'monthYear' | 'time' | 'timeSeconds';
 
 const FORMAT_OPTIONS: Record<FormatKind, Intl.DateTimeFormatOptions> = {
   date: { year: 'numeric', month: 'short', day: 'numeric' },
-  dateTime: { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  dateTime: {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  },
   monthYear: { year: 'numeric', month: 'short' },
   time: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
   timeSeconds: { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' },
@@ -101,7 +108,9 @@ export function formatBarTime(time: number, timeframe: BarTimeframe): string {
   const zone = zoneFor(timeframe);
   if (isIntradayTimeframe(timeframe)) {
     const p = partsOf('dateTime', zone, time);
-    return p ? `${p.month ?? ''} ${p.day ?? ''}, ${p.year ?? ''} ${p.hour ?? ''}:${p.minute ?? ''} ET` : EMPTY_VALUE;
+    return p
+      ? `${p.month ?? ''} ${p.day ?? ''}, ${p.year ?? ''} ${p.hour ?? ''}:${p.minute ?? ''} ET`
+      : EMPTY_VALUE;
   }
   if (timeframe === '1Month') {
     const p = partsOf('monthYear', zone, time);

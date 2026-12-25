@@ -1,10 +1,10 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { act, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useUiStore } from '../../app/uiStore';
 import { INITIAL_CONNECTION, useConnectionStore } from '../../data/connectionStore';
 import type * as QuoteStoreModule from '../../data/quoteStore';
 import { useQuote, useQuoteStore } from '../../data/quoteStore';
-import type { Quote } from '../../domain/types';
 import { useWatchlistStore } from '../watchlists/watchlistStore';
 import { MarketTable } from './MarketTable';
 
@@ -52,7 +52,10 @@ afterEach(() => {
 
 it('re-renders only the row whose quote changed', () => {
   act(() => {
-    useWatchlistStore.setState({ status: 'ready', watchlist: { symbols: ['AAPL', 'MSFT', 'NVDA'], updatedAt: '' } });
+    useWatchlistStore.setState({
+      status: 'ready',
+      watchlist: { symbols: ['AAPL', 'MSFT', 'NVDA'], updatedAt: '' },
+    });
     useQuoteStore.getState().applyBatch([quote('AAPL', 100), quote('MSFT', 100), quote('NVDA', 100)]);
   });
   render(<MarketTable onRequestAdd={() => undefined} />);

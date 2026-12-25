@@ -1,3 +1,4 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { WifiOff } from 'lucide-react';
 import { cx } from '../../components/ui/cx';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -5,7 +6,6 @@ import { StatusDot } from '../../components/ui/StatusDot';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useConnection } from '../../data/connectionStore';
 import { useQuote } from '../../data/quoteStore';
-import type { Quote } from '../../domain/types';
 import {
   EMPTY_VALUE,
   changeDirection,

@@ -1,6 +1,6 @@
+import type { Quote } from '@aperture/shared/marketData';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Quote } from '../domain/types';
 import { getQuote, sameQuoteData, useQuote, useQuoteStore } from './quoteStore';
 
 function quote(symbol: string, last: number, overrides: Partial<Quote> = {}): Quote {

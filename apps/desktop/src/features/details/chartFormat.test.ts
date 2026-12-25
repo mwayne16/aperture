@@ -1,6 +1,6 @@
+import { type Bar, CHART_RANGES, type HistoryResult } from '@aperture/shared/marketData';
 import { TickMarkType, type UTCTimestamp } from 'lightweight-charts';
 import { describe, expect, it } from 'vitest';
-import { CHART_RANGES, type Bar, type HistoryResult } from '../../domain/types';
 import {
   announceBar,
   chartSummary,
@@ -20,7 +20,15 @@ function bar(time: number, open: number, close: number, volume = 1_200_000): Bar
 }
 
 function result(overrides: Partial<HistoryResult>): HistoryResult {
-  return { symbol: 'AAPL', range: 'ALL', timeframe: '1Month', bars: [], truncated: false, simulated: true, ...overrides };
+  return {
+    symbol: 'AAPL',
+    range: 'ALL',
+    timeframe: '1Month',
+    bars: [],
+    truncated: false,
+    simulated: true,
+    ...overrides,
+  };
 }
 
 describe('timeframes', () => {
@@ -40,7 +48,18 @@ describe('timeframes', () => {
   });
 
   it('labels every range', () => {
-    expect(CHART_RANGES.map(rangeLabel)).toEqual(['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y', '10Y', 'All']);
+    expect(CHART_RANGES.map(rangeLabel)).toEqual([
+      '1D',
+      '1W',
+      '1M',
+      '3M',
+      '6M',
+      'YTD',
+      '1Y',
+      '5Y',
+      '10Y',
+      'All',
+    ]);
   });
 });
 
@@ -124,7 +143,9 @@ describe('describeBar', () => {
   });
 
   it('prints a change below a dollar with the decimals of the close', () => {
-    expect(describeBar([bar(t0, 235, 235.5), bar(t1, 235.4, 236.26)], 1, '1Day')?.change).toBe('+0.76 (+0.32%)');
+    expect(describeBar([bar(t0, 235, 235.5), bar(t1, 235.4, 236.26)], 1, '1Day')?.change).toBe(
+      '+0.76 (+0.32%)',
+    );
     expect(describeBar([bar(t0, 0.5, 0.51), bar(t1, 0.51, 0.5076)], 1, '1Day')?.change).toBe(
       '−0.0024 (−0.47%)',
     );
@@ -145,7 +166,10 @@ describe('describeBar', () => {
 
 describe('chartSummary', () => {
   it('describes the span, bar count and key prices', () => {
-    const bars = [bar(seconds('2026-10-22T00:00:00Z'), 100, 102), bar(seconds('2026-10-23T00:00:00Z'), 102.5, 101)];
+    const bars = [
+      bar(seconds('2026-10-22T00:00:00Z'), 100, 102),
+      bar(seconds('2026-10-23T00:00:00Z'), 102.5, 101),
+    ];
     expect(chartSummary('AAPL', '3M', result({ range: '3M', timeframe: '1Day', bars }))).toBe(
       'AAPL price history, 3 months, daily bars. 2 bars from Oct 22, 2026 to Oct 23, 2026. ' +
         'Last close 101.00, high 103.50, low 99.00.',

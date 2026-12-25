@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ConnectionState } from '../data/realtime';
 import { ApiError } from '../data/api';
 import { INITIAL_CONNECTION, useConnectionStore } from '../data/connectionStore';
 import { api } from '../data/dataLayer';
-import type { ConnectionState } from '../domain/types';
 import { useAlertStore } from '../features/alerts/alertStore';
 import { useWatchlistStore } from '../features/watchlists/watchlistStore';
 import { startServerSync } from './serverSync';

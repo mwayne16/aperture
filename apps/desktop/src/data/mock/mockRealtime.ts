@@ -1,7 +1,8 @@
+import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
+import type { Quote } from '@aperture/shared/marketData';
 import { evaluateAlert } from '@aperture/shared/alertEngine';
 import { normalizeSymbol } from '@aperture/shared/symbols';
-import type { AlertEvent, ConnectionInfo, PriceAlert, Quote } from '../../domain/types';
-import type { RealtimeClient, Unsubscribe } from '../realtime';
+import type { ConnectionInfo, RealtimeClient, Unsubscribe } from '../realtime';
 import { STALE_AFTER_MS, type FeedScenario } from '../simulation';
 import { createMockMarket, type MockMarket } from './market';
 import type { PriceState } from './priceModel';
