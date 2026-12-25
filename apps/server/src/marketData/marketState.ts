@@ -5,7 +5,8 @@ export interface LiveValues extends ProviderSnapshot {
   baselineAt: number | null;
 }
 
-const empty = (symbol: string): LiveValues => ({
+/** A symbol without any values, as before its first snapshot or when the provider doesn't know it. */
+export const noValues = (symbol: string): LiveValues => ({
   symbol,
   last: null,
   lastTradeAt: null,
@@ -37,7 +38,7 @@ export class MarketState {
   track(symbols: Iterable<string>): void {
     const wanted = new Set(symbols);
     for (const symbol of this.values.keys()) if (!wanted.has(symbol)) this.values.delete(symbol);
-    for (const symbol of wanted) if (!this.values.has(symbol)) this.values.set(symbol, empty(symbol));
+    for (const symbol of wanted) if (!this.values.has(symbol)) this.values.set(symbol, noValues(symbol));
   }
 
   get(symbol: string): LiveValues | undefined {

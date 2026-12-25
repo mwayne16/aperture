@@ -1,6 +1,6 @@
 import type { FeedChannelStatus, MarketDataStatus, Quote } from '@aperture/shared/marketData';
 import type { FastifyBaseLogger } from 'fastify';
-import { MarketState } from './marketState.js';
+import { MarketState, noValues } from './marketState.js';
 import {
   isCryptoSymbol,
   ProviderError,
@@ -251,6 +251,12 @@ export class LiveMarketData {
         }
         this.publishChange(snapshot.symbol);
       }
+      // ** A symbol the provider doesn't know gets an empty baseline, so it reads as unavailable, not as loading.
+      for (const symbol of due) {
+        if (this.state.get(symbol)?.baselineAt !== null) continue;
+        this.state.applySnapshot(noValues(symbol), at);
+        this.publishChange(symbol);
+      }
       this.lastPollAt = at;
       if (this.pollError !== null) this.options.log.info('Polling market data works again');
       this.pollError = null;
@@ -259,6 +265,8 @@ export class LiveMarketData {
       // ** A lasting failure (e.g. rejected keys) would otherwise repeat the same warning every round.
       if (reason !== this.pollError) this.options.log.warn({ reason }, 'Polling market data failed');
       this.pollError = reason;
+      // ** Nothing new arrived, but listeners must learn when the last prices turn stale.
+      for (const symbol of due) this.publishChange(symbol);
     }
     this.publishStatus();
   }
