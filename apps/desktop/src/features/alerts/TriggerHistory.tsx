@@ -6,6 +6,7 @@ import { formatDateTime, formatPrice } from '../../lib/format';
 import { ALERT_TIME_ZONE, conditionLabel } from './alertDisplay';
 import { filterEvents } from './alertFilters';
 import { useAlertStore } from './alertStore';
+import { SIMULATED } from '../../data/dataSource';
 import { AlertSymbolLink } from './AlertSymbolLink';
 import { AlertTagBadge } from './AlertTagBadge';
 
@@ -14,7 +15,7 @@ interface TriggerHistoryProps {
   onClearFilters: () => void;
 }
 
-/** Alert triggers received this session, newest first, filtered by the symbol search. */
+/** The latest alert triggers, newest first, filtered by the symbol search. */
 export function TriggerHistory({ query, onClearFilters }: TriggerHistoryProps) {
   const events = useAlertStore((s) => s.events);
   const visible = useMemo(() => filterEvents(events, query), [events, query]);
@@ -24,7 +25,11 @@ export function TriggerHistory({ query, onClearFilters }: TriggerHistoryProps) {
       <EmptyState
         icon={<History />}
         title="No triggers yet"
-        description="Alerts that fire while Aperture is open are listed here for this session."
+        description={
+          SIMULATED
+            ? 'Alerts that fire while the demo is open are listed here for this session.'
+            : 'Alerts that fire are listed here, including while Aperture was closed.'
+        }
       />
     );
   }

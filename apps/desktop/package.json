@@ -7,6 +7,7 @@
   "main": "./out/main/main.js",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "vite --mode demo",
     "dev:electron": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
@@ -51,7 +52,8 @@
     "knip": "^6.44.0",
     "typescript": "~6.0.3",
     "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "ws": "^8.23.4"
   },
   "knip": {
     "entry": [

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { cx } from '../../components/ui/cx';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
 import { EMPTY_VALUE } from '../../lib/format';
-import { sparklineCache } from './sparklineCache';
+import { SPARKLINE_TTL_MS, sparklineCache } from './sparklineCache';
 import { seriesDirection, sparklineGeometry } from './sparklinePath';
 import './sparkline.css';
 
@@ -16,30 +17,38 @@ interface Settled {
 
 /**
  * One-day closes for `symbol` once `enabled`. A cached result shows at once; otherwise the view
- * loads until this symbol's own answer arrives. Errors and empty history read as unavailable.
+ * loads until this symbol's own answer arrives. Errors and empty history read as unavailable. It asks again
+ * once the closes expire, so a page left open keeps up with the day.
  */
 function useSparklineData(symbol: string, enabled: boolean): SparklineView {
   const [settled, setSettled] = useState<Settled | null>(null);
+  const [round, setRound] = useState(0);
+  const reload = useCallback(() => {
+    setRound((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    sparklineCache.load(symbol).then(
-      (closes) => {
-        if (active)
-          setSettled({
-            symbol,
-            view: closes.length > 1 ? { status: 'ready', closes } : { status: 'unavailable' },
-          });
-      },
-      () => {
-        if (active) setSettled({ symbol, view: { status: 'unavailable' } });
-      },
-    );
+    let refresh: ReturnType<typeof setTimeout> | undefined;
+    const settle = (closes: readonly number[]) => {
+      if (!active) return;
+      setSettled({
+        symbol,
+        view: closes.length > 1 ? { status: 'ready', closes } : { status: 'unavailable' },
+      });
+      // ** Counted from the answer, not the request, so the cached closes have expired by then.
+      refresh = setTimeout(reload, SPARKLINE_TTL_MS);
+    };
+    sparklineCache.load(symbol).then(settle, () => {
+      settle([]);
+    });
     return () => {
       active = false;
+      clearTimeout(refresh);
     };
-  }, [symbol, enabled]);
+  }, [symbol, enabled, round, reload]);
+  useRetryOnReconnect(settled?.view.status === 'unavailable', reload);
 
   if (settled?.symbol === symbol) return settled.view;
   const cached = sparklineCache.peek(symbol);

@@ -17,7 +17,7 @@ function reloadAlerts(): void {
   void useAlertStore.getState().load({ force: true });
 }
 
-/** The latest alert triggers of this session, newest first, linking to the alerts page. */
+/** The latest alert triggers, newest first, linking to the alerts page. */
 export function AlertsCard() {
   const events = useAlertStore((s) => s.events);
   const status = useAlertStore((s) => s.status);

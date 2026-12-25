@@ -29,6 +29,8 @@ export const MAX_ALERT_EVENTS = 50;
  *   older than the stored one, and ignores ids it doesn't know about unless loaded.
  * - recordEvent keeps events newest-first, unique by event id, capped at MAX_ALERT_EVENTS.
  *   Returns false for a duplicate id so callers can skip a second notification.
+ * - mergeEvents adds triggers from the server's history. clearEvents hides everything up to the newest one
+ *   on this device, across restarts; the server keeps its history.
  */
 interface AlertState {
   status: LoadStatus;
@@ -43,6 +45,7 @@ interface AlertState {
   remove(id: string): Promise<void>;
   applyServerUpdate(alert: PriceAlert): void;
   recordEvent(event: AlertEvent): boolean;
+  mergeEvents(events: readonly AlertEvent[]): void;
   clearEvents(): void;
 }
 
@@ -125,6 +128,32 @@ function visibleAlerts(
 function newestFirst(a: AlertEvent, b: AlertEvent): number {
   const diff = Date.parse(b.triggeredAt) - Date.parse(a.triggeredAt);
   return Number.isNaN(diff) ? 0 : diff;
+}
+
+const CLEARED_AT_STORAGE_KEY = 'aperture.triggersClearedAt';
+
+/** Epoch ms of the newest trigger the user cleared, or null. */
+function readClearedAt(): number | null {
+  try {
+    return Number(window.localStorage.getItem(CLEARED_AT_STORAGE_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeClearedAt(at: number): void {
+  try {
+    window.localStorage.setItem(CLEARED_AT_STORAGE_KEY, String(at));
+  } catch {
+    // ** Storage can be blocked. The history then stays cleared until the next load.
+  }
+}
+
+/** Events newest first, unique by id, capped. */
+function combineEvents(events: readonly AlertEvent[]): AlertEvent[] {
+  return [...new Map(events.map((event) => [event.id, event])).values()]
+    .sort(newestFirst)
+    .slice(0, MAX_ALERT_EVENTS);
 }
 
 export const useAlertStore = create<AlertStoreState>()((set, get) => {
@@ -276,12 +305,21 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
     recordEvent(event) {
       const { events } = get();
       if (events.some((e) => e.id === event.id)) return false;
-      set({ events: [event, ...events].sort(newestFirst).slice(0, MAX_ALERT_EVENTS) });
+      set({ events: combineEvents([event, ...events]) });
       return true;
     },
 
+    mergeEvents(loaded) {
+      const clearedAt = readClearedAt() ?? -Infinity;
+      const kept = loaded.filter((event) => Date.parse(event.triggeredAt) > clearedAt);
+      if (kept.length > 0) set({ events: combineEvents([...get().events, ...kept]) });
+    },
+
     clearEvents() {
-      if (get().events.length > 0) set({ events: [] });
+      const newest = get().events[0];
+      if (newest === undefined) return;
+      writeClearedAt(Date.parse(newest.triggeredAt));
+      set({ events: [] });
     },
   };
 });

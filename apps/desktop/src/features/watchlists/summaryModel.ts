@@ -14,17 +14,17 @@ export interface QuoteSummary {
   up: number;
   down: number;
   unchanged: number;
-  /** Largest percent change today, or null without current quotes. */
+  /** Largest percent change today, or null without quotes. */
   best: Mover | null;
   /** Smallest percent change today. Null when it would repeat `best`, as with a single quote. */
   worst: Mover | null;
 }
 
-/** Live and delayed quotes count; stale or missing ones would describe a market that has moved on. */
-function isCurrent(quote: Quote | undefined): quote is Quote & { changePct: number } {
+/** Stale quotes count too: once the stock market closes, their change is the day's result. */
+function hasChange(quote: Quote | undefined): quote is Quote & { changePct: number } {
   return (
     quote !== undefined &&
-    (quote.status === 'live' || quote.status === 'delayed') &&
+    quote.status !== 'unavailable' &&
     typeof quote.changePct === 'number' &&
     Number.isFinite(quote.changePct)
   );
@@ -34,13 +34,13 @@ function toMover(quote: Quote & { changePct: number }): Mover {
   return { symbol: quote.symbol, last: quote.last, change: quote.change, changePct: quote.changePct };
 }
 
-/** How many current quotes are up, down or unchanged today, and which moved most in each direction. */
+/** How many quotes are up, down or unchanged today, and which moved most in each direction. */
 export function summarizeQuotes(quotes: readonly (Quote | undefined)[]): QuoteSummary {
   const summary: QuoteSummary = { up: 0, down: 0, unchanged: 0, best: null, worst: null };
   let best: (Quote & { changePct: number }) | null = null;
   let worst: (Quote & { changePct: number }) | null = null;
   for (const quote of quotes) {
-    if (!isCurrent(quote)) continue;
+    if (!hasChange(quote)) continue;
     const direction = changeDirection(quote.change);
     if (direction > 0) summary.up += 1;
     else if (direction < 0) summary.down += 1;

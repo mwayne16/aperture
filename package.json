@@ -13,6 +13,7 @@
     "npm": ">=11"
   },
   "scripts": {
+    "dev": "concurrently --kill-others --names server,app --prefix-colors blue,green \"npm run dev --workspace @aperture/server\" \"npm run dev:electron --workspace @aperture/desktop\"",
     "check": "npm run check --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
     "eslint": "^10.15.0",
     "prettier": "^3.9.10",
     "typescript-eslint": "^8.72.2"

@@ -1,35 +1,28 @@
 /**
  * Wires the data layer: the `api` and `realtime` singletons and the store plumbing. UI code imports
  * hooks and types from their own modules (quoteStore, connectionStore, simulationStore, api, realtime).
- * In the prototype, `api` and `realtime` are mocks over one shared simulated market and repository,
- * so alert changes made through `api` reach the realtime alert evaluation immediately.
  */
+import { desktopBridge } from '../app/desktopBridge';
 import type { MarketApi } from './api';
+import type { Backend } from './backend';
 import { useConnectionStore } from './connectionStore';
-import { createMockMarket } from './mock/market';
-import { createMockApi } from './mock/mockApi';
-import { createMockRealtime } from './mock/mockRealtime';
-import { createRepository } from './mock/repository';
-import { buildSeedData } from './mock/seed';
-import type { SimulationSource } from './mock/simulationSource';
+import { SIMULATED } from './dataSource';
+import { createLiveBackend } from './live/liveBackend';
+import { createSimulatedBackend } from './mock/simulatedBackend';
 import { useQuoteStore } from './quoteStore';
 import type { RealtimeClient } from './realtime';
-import { getSimulation, subscribeSimulation, updateSimulation } from './simulationStore';
 
+/** Where the server listens unless the desktop app was told otherwise. */
+const DEFAULT_SERVER_URL = 'http://127.0.0.1:4100';
 
-const simulation: SimulationSource = {
-  get: getSimulation,
-  patch: updateSimulation,
-  subscribe: subscribeSimulation,
-};
-const market = createMockMarket();
-// The seed places the demo alerts relative to the market's current simulated prices.
-const repo = createRepository({ seed: () => buildSeedData({ market }) });
+const backend: Backend = SIMULATED
+  ? createSimulatedBackend()
+  : createLiveBackend(desktopBridge()?.serverUrl ?? DEFAULT_SERVER_URL);
 
-/** Singleton API client (mock in the prototype). */
-export const api: MarketApi = createMockApi({ repo, market, simulation });
-/** Singleton realtime client (mock in the prototype). */
-export const realtime: RealtimeClient = createMockRealtime({ repo, market, simulation });
+/** Singleton API client. */
+export const api: MarketApi = backend.api;
+/** Singleton realtime client. */
+export const realtime: RealtimeClient = backend.realtime;
 
 let stopWiring: (() => void) | null = null;
 let users = 0;
@@ -72,8 +65,8 @@ export function startDataLayer(): () => void {
   };
 }
 
-/** Prototype-only: wipe the persisted watchlist and alerts and restore the seeded demo data. */
+/** Demo only: wipes the saved watchlist and alerts and restores the seeded ones. */
 export function resetDemoData(): Promise<void> {
-  repo.reset();
+  backend.reset();
   return Promise.resolve();
 }

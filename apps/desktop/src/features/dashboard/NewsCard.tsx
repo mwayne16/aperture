@@ -20,7 +20,7 @@ const COLLAPSED_STORIES = 5;
 const NEWS_REFRESH_MS = 5 * 60_000;
 
 /**
- * Recent market headlines, newest first: five at a time, with Show more opening the rest in a
+ * Recent market headlines in the server's order, which favors the user's watchlist: five at a time, with Show more opening the rest in a
  * scrolling list so the card keeps its height. Simulated items say so and never link anywhere.
  */
 export function NewsCard() {
@@ -84,9 +84,10 @@ function NewsList({ items }: { items: readonly NewsItem[] }) {
                   item.headline
                 )}
               </h3>
-              <p className="dash-story__summary">{item.summary}</p>
+              {item.summary !== '' && <p className="dash-story__summary">{item.summary}</p>}
               <div className="dash-story__meta">
                 {item.simulated && <SimulatedBadge title="Sample text, not a real news story." />}
+                <span className="dash-story__reason">{item.reason}</span>
                 <span>{item.source}</span>
                 <time dateTime={item.publishedAt} title={formatDateTime(item.publishedAt)}>
                   {formatAge(Date.parse(item.publishedAt), now)}

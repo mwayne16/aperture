@@ -35,14 +35,14 @@ function renderOpen() {
 const toastTitles = () => useToastStore.getState().toasts.map((t) => t.title);
 
 describe('PrototypeControls', () => {
-  it('stays closed until the UI store opens it, and says it is prototype only', () => {
+  it('stays closed until the UI store opens it, and says it is for the demo only', () => {
     render(<PrototypeControls />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     act(() => {
       useUiStore.getState().setPrototypeControlsOpen(true);
     });
     expect(screen.getByRole('dialog', { name: 'Simulation controls' })).toHaveAccessibleDescription(
-      /Prototype only/,
+      /Demo only/,
     );
   });
 

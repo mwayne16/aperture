@@ -26,7 +26,7 @@ const HISTORY_OPTIONS: SegmentedOption<HistoryScenario>[] = (
 ).map((value) => ({ value, label: HISTORY_SCENARIO_INFO[value].label }));
 
 /**
- * Prototype-only panel for forcing feed, API and history states, opened from the top bar. Every
+ * Demo-only panel for forcing feed, API and history states, opened from the top bar. Every
  * change goes through updateSimulation, so the mock data layer reacts immediately.
  */
 export function PrototypeControls() {
@@ -39,7 +39,7 @@ export function PrototypeControls() {
       open={open}
       onClose={close}
       title="Simulation controls"
-      description="Prototype only. These settings drive the simulated feed and mock API. No real market data is used."
+      description="Demo only. These settings drive the simulated feed and mock API. No real market data is used."
       width={720}
       footer={<ControlsFooter onDone={close} />}
     >

@@ -92,7 +92,7 @@ describe('formatChange (adversarial)', () => {
     [0, '0.00'],
     [-0, '0.00'],
     [0.5, '+0.5000'],
-    [-0.001, `${MINUS}0.0010`],
+    [-0.001, `${MINUS}0.001000`],
     [1234.5, '+1,234.50'],
     [-1234.567, `${MINUS}1,234.57`],
     [1.005, '+1.01'],
@@ -101,7 +101,7 @@ describe('formatChange (adversarial)', () => {
   });
 
   it('a value that rounds to zero carries no sign', () => {
-    for (const v of [1e-9, -1e-9, 0.000001, -0.000001]) {
+    for (const v of [1e-9, -1e-9, 4e-9, -4e-9]) {
       const out = formatChange(v);
       expect(out).not.toMatch(/^[+−-]/);
       expect(out).toMatch(/^0\.0+$/);

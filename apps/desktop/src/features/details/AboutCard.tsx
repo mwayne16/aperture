@@ -11,6 +11,7 @@ const MINUTE_MS = 60_000;
 /** What the instrument is, when it trades and where its data comes from. */
 export function AboutCard({ instrument }: { instrument: Instrument }) {
   const simulated = useConnectionStore((s) => s.connection.simulated);
+  const feedName = useConnectionStore((s) => s.connection.feedName);
   const now = useNow(MINUTE_MS);
   const session = sessionNow(instrument.assetClass, now);
   return (
@@ -44,7 +45,7 @@ export function AboutCard({ instrument }: { instrument: Instrument }) {
         </div>
         <div className="about-card__row about-card__row--stacked">
           <dt>Data source</dt>
-          <dd>{dataSourceNote(simulated)}</dd>
+          <dd>{dataSourceNote(instrument.assetClass, simulated, feedName)}</dd>
         </div>
       </dl>
     </StockCard>

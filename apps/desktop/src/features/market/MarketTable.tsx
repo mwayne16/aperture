@@ -1,4 +1,11 @@
-import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import {
+  closestCenter,
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CircleAlert, ListPlus, RefreshCw } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -159,7 +166,9 @@ function WatchlistQuotes({ watchlist, refreshError, onRequestAdd }: WatchlistQuo
   const [focusSymbol, setFocusSymbol] = useState<string | null>(null);
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
   const dragClickGuard = useDragClickGuard();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD_PX } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD_PX } }),
+  );
 
   const focusRow = useCallback((symbol: string) => {
     tbodyRef.current?.querySelector<HTMLElement>(`tr[data-symbol="${CSS.escape(symbol)}"]`)?.focus();
@@ -201,7 +210,8 @@ function WatchlistQuotes({ watchlist, refreshError, onRequestAdd }: WatchlistQuo
     if (!over || active.id === over.id) return;
     const from = symbols.indexOf(String(active.id));
     const to = symbols.indexOf(String(over.id));
-    if (from !== -1 && to !== -1) void useWatchlistStore.getState().reorder(arrayMove([...symbols], from, to));
+    if (from !== -1 && to !== -1)
+      void useWatchlistStore.getState().reorder(arrayMove([...symbols], from, to));
   };
 
   if (symbols.length === 0) {
@@ -212,7 +222,7 @@ function WatchlistQuotes({ watchlist, refreshError, onRequestAdd }: WatchlistQuo
           <EmptyState
             icon={<ListPlus />}
             title="Your watchlist is empty"
-            description="Use the add box above, or star symbols on Discover, to start monitoring their simulated quotes."
+            description="Use the add box above, or star symbols on Discover, to follow their prices here."
             action={
               <Button variant="secondary" onClick={onRequestAdd}>
                 Add a symbol
@@ -237,7 +247,12 @@ function WatchlistQuotes({ watchlist, refreshError, onRequestAdd }: WatchlistQuo
         onDragEnd={onDragEnd}
         onDragCancel={dragClickGuard.onDragCancel}
       >
-        <table className="ui-table market-table" role="grid" aria-label="Quotes in your watchlist" aria-readonly="true">
+        <table
+          className="ui-table market-table"
+          role="grid"
+          aria-label="Quotes in your watchlist"
+          aria-readonly="true"
+        >
           <QuoteTableHead />
           <SortableContext items={[...symbols]} strategy={verticalListSortingStrategy}>
             <tbody ref={tbodyRef}>
@@ -280,10 +295,7 @@ function RefreshError({ error }: { error: string }) {
 function QuotesAsOf({ symbols }: { symbols: readonly string[] }) {
   const simulated = useConnectionStore((s) => s.connection.simulated);
   const asOf = newestDataTime(useQuotes(symbols));
-  const source = simulated ? 'Simulated quotes' : 'IEX quotes';
-  return (
-    <span className="num">
-      {asOf === null ? source : `${source} · as of ${formatClock(asOf)} ET`}
-    </span>
-  );
+  const feedName = useConnectionStore((s) => s.connection.feedName);
+  const source = simulated ? 'Simulated quotes' : `${feedName} quotes`;
+  return <span className="num">{asOf === null ? source : `${source} · as of ${formatClock(asOf)} ET`}</span>;
 }

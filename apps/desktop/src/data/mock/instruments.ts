@@ -122,16 +122,27 @@ function toProfile(assetClass: AssetClass) {
     averageVolume,
     listedYear,
   ]: Row): InstrumentProfile =>
-    Object.freeze({ symbol, name, exchange, assetClass, referencePrice, volatility, averageVolume, listedYear });
+    Object.freeze({
+      symbol,
+      name,
+      exchange,
+      assetClass,
+      referencePrice,
+      volatility,
+      averageVolume,
+      listedYear,
+    });
 }
 
-export const INSTRUMENTS: readonly InstrumentProfile[] = Object.freeze([
+export const INSTRUMENTS: readonly InstrumentProfile[] = /* @__PURE__ */ Object.freeze([
   ...STOCKS.map(toProfile('stock')),
   ...ETFS.map(toProfile('etf')),
   ...CRYPTO.map(toProfile('crypto')),
 ]);
 
-const BY_SYMBOL: ReadonlyMap<string, InstrumentProfile> = new Map(INSTRUMENTS.map((i) => [i.symbol, i]));
+const BY_SYMBOL: ReadonlyMap<string, InstrumentProfile> = /* @__PURE__ */ new Map(
+  INSTRUMENTS.map((i) => [i.symbol, i]),
+);
 
 /** Profile for a normalized symbol, or undefined when it is not in the simulated universe. */
 export function findInstrument(symbol: string): InstrumentProfile | undefined {
@@ -140,5 +151,10 @@ export function findInstrument(symbol: string): InstrumentProfile | undefined {
 
 /** Public shape (no simulation parameters). */
 export function toInstrument(profile: InstrumentProfile): Instrument {
-  return { symbol: profile.symbol, name: profile.name, exchange: profile.exchange, assetClass: profile.assetClass };
+  return {
+    symbol: profile.symbol,
+    name: profile.name,
+    exchange: profile.exchange,
+    assetClass: profile.assetClass,
+  };
 }

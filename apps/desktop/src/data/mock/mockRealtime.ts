@@ -480,6 +480,9 @@ export function createMockRealtime(options: MockRealtimeOptions): MockRealtime {
       markDeliveredStale();
     },
 
+    // ** Every simulated symbol already updates live, so the open page needs no priority.
+    setFocus: () => undefined,
+
     setSubscriptions(symbols) {
       const next = new Set<string>();
       for (const raw of symbols as readonly unknown[]) {

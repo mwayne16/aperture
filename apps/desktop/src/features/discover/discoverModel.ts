@@ -1,4 +1,5 @@
-import type { Instrument, Quote, Watchlist } from '../../domain/types';
+import type { QuoteSummary } from '@aperture/shared/marketData';
+import type { Instrument, Watchlist } from '../../domain/types';
 import { MAX_WATCHLIST_SYMBOLS } from '@aperture/shared/symbols';
 
 /**
@@ -16,8 +17,8 @@ export interface SortState {
 
 export interface DiscoverRow {
   instrument: Instrument;
-  /** Latest snapshot, or undefined while prices load or when the symbol has none. */
-  quote: Quote | undefined;
+  /** Latest price, or undefined while prices load. */
+  quote: QuoteSummary | undefined;
 }
 
 export const DEFAULT_SORT: SortState = { column: 'symbol', direction: 'asc' };

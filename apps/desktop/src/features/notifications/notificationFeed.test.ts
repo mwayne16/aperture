@@ -171,6 +171,7 @@ describe('desktop notifications from the feed', () => {
   it('shows each new trigger once on the desktop, not connection changes or re-deliveries', () => {
     const notify = vi.fn();
     window.aperture = {
+      serverUrl: null,
       platform: 'win32',
       versions: { electron: '45.0.0', chrome: '146.0.0' },
       notify,

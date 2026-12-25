@@ -21,6 +21,7 @@ beforeEach(() => {
   shown = [];
   clickListeners = [];
   window.aperture = {
+    serverUrl: null,
     platform: 'win32',
     versions: { electron: '45.0.0', chrome: '146.0.0' },
     notify: (notification) => shown.push(notification),

@@ -271,3 +271,9 @@
     padding: var(--sp-3);
   }
 }
+
+/* Stands in for the rows that aren't rendered. */
+.discover-table .discover-spacer {
+  padding: 0;
+  border: 0;
+}

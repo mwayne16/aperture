@@ -17,7 +17,7 @@ import './alerts.css';
 
 const STATUS_OPTIONS = [...STATUS_FILTERS];
 
-/** Every price alert with its status, plus the triggers received this session. */
+/** Every price alert with its status, plus the trigger history. */
 export function AlertsPage() {
   // ** The selected tab lives in uiStore (the old dock's tab state), so it survives a trip to a
   // symbol page and back.
@@ -44,11 +44,7 @@ export function AlertsPage() {
     <div className="page alerts-page">
       <PageHeader
         title="Alerts"
-        meta={
-          simulated && (
-            <SimulatedBadge title="Prices come from the simulated feed, not a real market" />
-          )
-        }
+        meta={simulated && <SimulatedBadge title="Prices come from the simulated feed, not a real market" />}
         description="Alerts are evaluated on the server against the last trade price. Buy and Sell are labels only; Aperture never places trades."
         actions={
           <Button
@@ -68,7 +64,8 @@ export function AlertsPage() {
         <p className="alerts-notice" role="status">
           <TriangleAlert aria-hidden="true" />
           <span>
-            Not connected. Current prices may be out of date, and new triggers appear once the connection returns.
+            Not connected. Current prices may be out of date, and new triggers appear once the connection
+            returns.
           </span>
         </p>
       )}

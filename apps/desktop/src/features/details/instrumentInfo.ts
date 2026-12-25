@@ -30,8 +30,15 @@ export function sessionNow(assetClass: AssetClass, now: number): SessionView {
 }
 
 /** Where the numbers come from, said plainly. */
-export function dataSourceNote(simulated: boolean): string {
-  return simulated
-    ? 'Simulated prices and volume for this prototype. Live data will come from the Alpaca IEX feed.'
-    : 'Alpaca IEX feed: real-time prices from one exchange, with IEX-only volume.';
+export function dataSourceNote(assetClass: AssetClass, simulated: boolean, feedName: string): string {
+  if (simulated) return 'Simulated prices and volume for this demo, not real market data.';
+  if (assetClass === 'crypto') return 'Alpaca crypto: prices and volume from its own trading venue.';
+  return isIexOnly(feedName)
+    ? `${feedName} feed: real-time prices from one exchange, with IEX-only volume.`
+    : `${feedName} feed.`;
+}
+
+/** The free Alpaca plan's stock feed covers the IEX exchange only, a small part of all trading. */
+export function isIexOnly(feedName: string): boolean {
+  return /\bIEX\b/.test(feedName);
 }

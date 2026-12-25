@@ -27,22 +27,32 @@ function quote(symbol: string, changePct: number | null, patch: Partial<Quote> =
 
 describe('summarizeQuotes', () => {
   it('counts symbols up, down and unchanged, and finds the biggest moves both ways', () => {
-    const summary = summarizeQuotes([quote('A', 1.2), quote('B', -0.4), quote('C', 0), quote('D', 2.5), quote('E', -3)]);
+    const summary = summarizeQuotes([
+      quote('A', 1.2),
+      quote('B', -0.4),
+      quote('C', 0),
+      quote('D', 2.5),
+      quote('E', -3),
+    ]);
     expect(summary).toMatchObject({ up: 2, down: 2, unchanged: 1 });
     expect(summary.best?.symbol).toBe('D');
     expect(summary.worst?.symbol).toBe('E');
   });
 
-  it('leaves out missing, stale and unavailable quotes and ones without a change', () => {
+  it('leaves out missing and unavailable quotes and ones without a change', () => {
     const summary = summarizeQuotes([
       undefined,
-      quote('A', 9, { status: 'stale' }),
       quote('B', -9, { status: 'unavailable' }),
       quote('C', null),
       quote('D', 0.5, { status: 'delayed' }),
     ]);
     expect(summary).toMatchObject({ up: 1, down: 0, unchanged: 0 });
     expect(summary.best?.symbol).toBe('D');
+  });
+
+  it('counts stale quotes, so the summary still shows the day after the market closes', () => {
+    const summary = summarizeQuotes([quote('A', 9, { status: 'stale' }), quote('B', -1)]);
+    expect(summary).toMatchObject({ up: 1, down: 1, best: { symbol: 'A' }, worst: { symbol: 'B' } });
   });
 
   it('names one symbol only once when it is the only quote', () => {

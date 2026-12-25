@@ -1,4 +1,5 @@
 import type { ConnectionInfo, ConnectionState, DataStatus, Quote } from '../../domain/types';
+import { connectionPeer } from '../shell/connectionStatus';
 
 /** Pure rules behind the market table: ordering, keyboard navigation, flashes and status display. */
 
@@ -109,10 +110,10 @@ export function connectionNotice(info: ConnectionInfo): ConnectionNotice | null 
   if (!started && info.state !== 'reconnecting') return null;
   const title =
     info.state === 'reconnecting'
-      ? `Connection to ${info.feedName} lost. Prices may be stale.`
+      ? `Connection to ${connectionPeer(info)} lost. Prices may be stale.`
       : info.state === 'connecting'
-        ? `Connecting to ${info.feedName}. Prices may be stale.`
-        : `Disconnected from ${info.feedName}. Prices may be stale.`;
+        ? `Connecting to ${connectionPeer(info)}. Prices may be stale.`
+        : `Disconnected from ${connectionPeer(info)}. Prices may be stale.`;
   return {
     title,
     detail: info.error,

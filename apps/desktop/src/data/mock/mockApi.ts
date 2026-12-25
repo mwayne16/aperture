@@ -97,7 +97,6 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-
 /** Trims a note; blank becomes null. */
 function normalizeNote(note: string | null | undefined): string | null {
   if (typeof note !== 'string') return null;
@@ -148,7 +147,9 @@ export function createMockApi(options: MockApiOptions): MarketApi {
   function checkLimit(limit: unknown, fallback: number): number {
     if (limit === undefined) return fallback;
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > MAX_LIST_LIMIT) {
-      throw validationError([{ field: 'limit', message: `Limit must be a whole number from 1 to ${MAX_LIST_LIMIT}.` }]);
+      throw validationError([
+        { field: 'limit', message: `Limit must be a whole number from 1 to ${MAX_LIST_LIMIT}.` },
+      ]);
     }
     return limit;
   }
@@ -163,7 +164,7 @@ export function createMockApi(options: MockApiOptions): MarketApi {
       : quoteFromState(state, tradedAt, 'live', at);
   }
 
-  return {
+  const api: MarketApi = {
     getWatchlist: () => request(() => repo.getWatchlist()),
 
     addSymbol: (symbol) =>
@@ -310,6 +311,9 @@ export function createMockApi(options: MockApiOptions): MarketApi {
         if (!repo.deleteAlert(id)) throw notFound('Alert not found.');
       }),
 
+    // ** Simulated alerts are evaluated only while the app runs, so there is never an earlier trigger.
+    listAlertEvents: () => request(() => []),
+
     searchInstruments: (query, limit = DEFAULT_SEARCH_LIMIT) =>
       request(() => {
         if (!Number.isInteger(limit) || limit < 1) {
@@ -379,7 +383,9 @@ export function createMockApi(options: MockApiOptions): MarketApi {
     listInstruments: (assetClass) =>
       request(() => {
         if (!ASSET_CLASSES.includes(assetClass)) {
-          throw validationError([{ field: 'assetClass', message: 'Asset class must be stock, etf or crypto.' }]);
+          throw validationError([
+            { field: 'assetClass', message: 'Asset class must be stock, etf or crypto.' },
+          ]);
         }
         return instruments
           .filter((i) => i.assetClass === assetClass)
@@ -399,6 +405,31 @@ export function createMockApi(options: MockApiOptions): MarketApi {
         });
       }),
 
+    getAllQuotes: (assetClass) =>
+      request(() => {
+        const at = now();
+        return instruments
+          .filter((i) => i.assetClass === assetClass)
+          .sort((a, b) => a.symbol.localeCompare(b.symbol))
+          .map((i) => {
+            const { symbol, last, change, changePct, volume, status } = snapshot(i.symbol, at);
+            return { symbol, last, change, changePct, volume, status };
+          });
+      }),
+
+    getSparklines: (symbols) =>
+      Promise.all(
+        symbols.map(async (symbol) => {
+          try {
+            const { bars } = await api.getHistory(symbol, '1D');
+            return { symbol, closes: bars.map((bar) => bar.close) };
+          } catch (error) {
+            if (isApiError(error) && error.code === 'NOT_FOUND') return { symbol, closes: [] };
+            throw error;
+          }
+        }),
+      ),
+
     getMovers: (limit) =>
       request(() => {
         const count = checkLimit(limit, DEFAULT_MOVERS_LIMIT);
@@ -410,7 +441,10 @@ export function createMockApi(options: MockApiOptions): MarketApi {
         const byChange = [...quotes].sort((a, b) => (b.changePct ?? 0) - (a.changePct ?? 0));
         return {
           gainers: byChange.filter((q) => (q.changePct ?? 0) > 0).slice(0, count),
-          losers: byChange.filter((q) => (q.changePct ?? 0) < 0).reverse().slice(0, count),
+          losers: byChange
+            .filter((q) => (q.changePct ?? 0) < 0)
+            .reverse()
+            .slice(0, count),
           mostActive: [...quotes].sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).slice(0, count),
           asOf: at,
           simulated: true,
@@ -421,9 +455,12 @@ export function createMockApi(options: MockApiOptions): MarketApi {
       request(() => {
         const input = asRecord(options);
         const count = checkLimit(input.limit, DEFAULT_NEWS_LIMIT);
-        const wanted = Array.isArray(input.symbols) ? (input.symbols as unknown[]).map((s) => normalizeSymbol(asString(s))) : null;
+        const wanted = Array.isArray(input.symbols)
+          ? (input.symbols as unknown[]).map((s) => normalizeSymbol(asString(s)))
+          : null;
         const profiles = wanted ? instruments.filter((i) => wanted.includes(i.symbol)) : instruments;
         return simulatedNews(profiles, count, now());
       }),
   };
+  return api;
 }

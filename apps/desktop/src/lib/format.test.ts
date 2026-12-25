@@ -66,15 +66,19 @@ describe('formatPrice', () => {
     [0.12345, '0.1235'],
     [0.9999, '0.9999'],
     [0.99994, '0.9999'],
-    [0.00005, '0.0001'],
+    // Below 0.01: 6, and below 0.0001: 8, for coins worth a tiny fraction of a cent.
+    [0.0145, '0.0145'],
+    [0.0099, '0.009900'],
+    [0.00005, '0.00005000'],
+    [0.00000392, '0.00000392'],
     // Rounds up to 1 at 4 decimals: shown with 2 decimals like any price >= 1.
     [0.99995, '1.00'],
     [0.999999, '1.00'],
     // Zero, and values that round to zero, use the 2-decimal zero.
     [0, '0.00'],
     [-0, '0.00'],
-    [0.00001, '0.00'],
-    [-0.00004, '0.00'],
+    [0.000000001, '0.00'],
+    [-0.000000004, '0.00'],
     // Negative prices (rare, but possible for some instruments) use U+2212.
     [-1234.5, `${MINUS}1,234.50`],
     [-0.5, `${MINUS}0.5000`],
@@ -98,15 +102,14 @@ describe('formatChange', () => {
     [-1234.5, `${MINUS}1,234.50`],
     // Same decimals as formatPrice.
     [0.5, '+0.5000'],
-    [-0.004, `${MINUS}0.0040`],
+    [-0.004, `${MINUS}0.004000`],
     [0.99995, '+1.00'],
     [-0.99995, `${MINUS}1.00`],
     [1.005, '+1.01'],
     // Rounds to zero at display precision: no sign.
-    [0.00001, '0.00'],
-    [-0.00001, '0.00'],
-    [-0.00004999, '0.00'],
-    [-0.00005, `${MINUS}0.0001`],
+    [0.000000001, '0.00'],
+    [-0.000000001, '0.00'],
+    [-0.00000001, `${MINUS}0.00000001`],
   ])('%d -> %s', (value, expected) => {
     expect(formatChange(value)).toBe(expected);
   });
@@ -135,6 +138,7 @@ describe('price precision from a reference price', () => {
     // A sub-dollar reference keeps 4 decimals, even for a larger difference.
     [0.0012, 0.5123, '+0.0012', '0.0012'],
     [1.5, 0.5, '+1.5000', '1.5000'],
+    [0.0000001, 0.0000032, '+0.00000010', '0.00000010'],
     // The reference's sign doesn't matter, and one that prints as 1.00 or 0.00 counts as 2 decimals.
     [0.0123, -0.5, '+0.0123', '0.0123'],
     [0.0123, 0.99995, '+0.01', '0.01'],

@@ -57,8 +57,8 @@ const isZero = (s: string): boolean => !/[1-9]/.test(s);
 function refPriceMagnitude(abs: number): string {
   const dec = plainDecimal(abs);
   if (abs < 1) {
-    const four = roundDecimal(dec, 4);
-    if (!isZero(four) && Number(four) < 1) return group(four);
+    const small = roundDecimal(dec, abs >= 0.01 ? 4 : abs >= 0.0001 ? 6 : 8);
+    if (!isZero(small) && Number(small) < 1) return group(small);
   }
   return group(roundDecimal(dec, 2));
 }

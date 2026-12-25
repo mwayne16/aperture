@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 import type { ConnectionInfo } from '../domain/types';
+import { SIMULATED } from './dataSource';
 
 export const INITIAL_CONNECTION: ConnectionInfo = Object.freeze({
   state: 'disconnected',
-  feedName: 'Simulated feed',
-  simulated: true,
+  feedName: SIMULATED ? 'Simulated feed' : 'Aperture server',
+  simulated: SIMULATED,
   lastMessageAt: null,
   reconnectAttempt: 0,
   nextRetryAt: null,

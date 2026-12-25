@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
+import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
 import { api } from '../../data/dataLayer';
 import type { NewsItem } from '../../domain/types';
 
 export type NewsView =
-  | { status: 'loading' }
-  | { status: 'ready'; items: NewsItem[] }
-  | { status: 'error'; message: string };
+  { status: 'loading' } | { status: 'ready'; items: NewsItem[] } | { status: 'error'; message: string };
 
 const NEWS_LIMIT = 5;
 const LOADING: NewsView = { status: 'loading' };
@@ -54,6 +53,7 @@ export function useNews(symbol: string): { view: NewsView; retry: () => void } {
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
   }, []);
+  useRetryOnReconnect(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
 
   return { view: settled?.requestKey === requestKey ? settled.view : LOADING, retry };
 }

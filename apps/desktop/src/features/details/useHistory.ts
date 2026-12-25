@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
+import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
 import type { ChartRange, HistoryResult } from '../../domain/types';
-import { historyCache, isAbortError } from './historyCache';
+import { historyCache, historyTtlMs, isAbortError } from './historyCache';
 
 export type HistoryView =
-  | { status: 'loading' }
-  | { status: 'ready'; result: HistoryResult }
-  | { status: 'error'; message: string };
+  { status: 'loading' } | { status: 'ready'; result: HistoryResult } | { status: 'error'; message: string };
 
 interface Settled {
   /** The request this outcome belongs to. Any other request's outcome is never shown. */
@@ -23,7 +22,8 @@ function errorMessage(error: unknown): string {
 /**
  * History for one symbol and range. A fresh cached result shows at once; otherwise the view is
  * loading until this exact request settles, so a slow earlier request can never replace newer data.
- * Changing the symbol or range, or unmounting, cancels the request. `retry` starts a new one.
+ * Changing the symbol or range, or unmounting, cancels the request. `retry` starts a new one. While shown,
+ * the history is loaded again whenever it expires; a failed refresh keeps the bars already on screen.
  */
 export function useHistory(symbol: string, range: ChartRange): { view: HistoryView; retry: () => void } {
   const [attempt, setAttempt] = useState(0);
@@ -39,16 +39,29 @@ export function useHistory(symbol: string, range: ChartRange): { view: HistoryVi
 
   useEffect(() => {
     const controller = new AbortController();
-    historyCache.load(symbol, range, controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) setSettled({ requestKey, view: { status: 'ready', result } });
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted || isAbortError(error)) return;
-        setSettled({ requestKey, view: { status: 'error', message: errorMessage(error) } });
-      },
-    );
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const load = (shown: HistoryResult | null) => {
+      const refreshLater = (result: HistoryResult) => {
+        refreshTimer = setTimeout(() => {
+          load(result);
+        }, historyTtlMs(result.timeframe));
+      };
+      historyCache.load(symbol, range, controller.signal).then(
+        (result) => {
+          if (controller.signal.aborted) return;
+          setSettled({ requestKey, view: { status: 'ready', result } });
+          refreshLater(result);
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted || isAbortError(error)) return;
+          if (shown) refreshLater(shown);
+          else setSettled({ requestKey, view: { status: 'error', message: errorMessage(error) } });
+        },
+      );
+    };
+    load(null);
     return () => {
+      clearTimeout(refreshTimer);
       controller.abort();
     };
   }, [symbol, range, requestKey]);
@@ -56,6 +69,7 @@ export function useHistory(symbol: string, range: ChartRange): { view: HistoryVi
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
   }, []);
+  useRetryOnReconnect(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
 
   if (settled?.requestKey === requestKey) return { view: settled.view, retry };
   const cached = historyCache.peek(symbol, range);

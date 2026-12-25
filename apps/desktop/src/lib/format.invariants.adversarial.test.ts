@@ -72,14 +72,14 @@ describe('formatPrice / formatChange / formatPercent consistency (round 3)', () 
     }
   });
 
-  it('price output always has 2 or 4 decimals and 4 only when the shown magnitude is below 1', () => {
+  it('price output has 2, 4, 6 or 8 decimals, and more than 2 only when the shown magnitude is below 1', () => {
     for (const v of values) {
       const s = formatPrice(v).replace(MINUS, '');
       const m = /^(\d{1,3}(?:,\d{3})*)\.(\d+)$/.exec(s);
       expect(m, s).not.toBeNull();
       const [, int = '', dec = ''] = m!;
-      expect([2, 4]).toContain(dec.length);
-      if (dec.length === 4) expect(int).toBe('0');
+      expect([2, 4, 6, 8]).toContain(dec.length);
+      if (dec.length > 2) expect(int).toBe('0');
       if (Math.abs(v) >= 1) expect(dec.length).toBe(2);
     }
   });

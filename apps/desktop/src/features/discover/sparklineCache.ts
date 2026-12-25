@@ -1,5 +1,6 @@
-import { api } from '../../data/dataLayer';
+import { MAX_SYMBOLS_PER_REQUEST } from '@aperture/shared/marketData';
 import { normalizeSymbol } from '@aperture/shared/symbols';
+import { api } from '../../data/dataLayer';
 
 /**
  * One-day closing prices per symbol for sparklines. Every list that draws the same symbol shares one
@@ -7,7 +8,7 @@ import { normalizeSymbol } from '@aperture/shared/symbols';
  * kept, so the next sparkline that needs the symbol asks again.
  */
 
-const DEFAULT_TTL_MS = 5 * 60_000;
+export const SPARKLINE_TTL_MS = 5 * 60_000;
 
 type Closes = readonly number[];
 
@@ -28,8 +29,8 @@ export interface SparklineCache {
 
 export function createSparklineCache({
   fetchCloses,
-  ttlMs = DEFAULT_TTL_MS,
-  now = Date.now,
+  ttlMs = SPARKLINE_TTL_MS,
+  now = () => Date.now(),
 }: SparklineCacheOptions): SparklineCache {
   const entries = new Map<string, { closes: Closes; expiresAt: number }>();
   const pending = new Map<string, Promise<Closes>>();
@@ -78,7 +79,45 @@ export function createSparklineCache({
   };
 }
 
-/** The app's sparkline cache over one-day history. */
+/** How long to collect symbols before asking, so a table's price lines share one request. */
+const BATCH_WINDOW_MS = 20;
+
+interface Waiting {
+  resolve: (closes: Closes) => void;
+  reject: (error: unknown) => void;
+}
+
+/** Turns single-symbol loads into requests for up to `MAX_SYMBOLS_PER_REQUEST` symbols each. */
+function batchCloses(
+  fetchMany: (symbols: readonly string[]) => Promise<readonly { symbol: string; closes: Closes }[]>,
+): (symbol: string) => Promise<Closes> {
+  let waiting = new Map<string, Waiting>();
+
+  async function send(batch: ReadonlyMap<string, Waiting>): Promise<void> {
+    try {
+      const answers = new Map((await fetchMany([...batch.keys()])).map((a) => [a.symbol, a.closes]));
+      for (const [symbol, { resolve }] of batch) resolve(answers.get(symbol) ?? []);
+    } catch (error) {
+      for (const { reject } of batch.values()) reject(error);
+    }
+  }
+
+  function flush(): void {
+    const all = [...waiting];
+    waiting = new Map();
+    for (let i = 0; i < all.length; i += MAX_SYMBOLS_PER_REQUEST) {
+      void send(new Map(all.slice(i, i + MAX_SYMBOLS_PER_REQUEST)));
+    }
+  }
+
+  return (symbol) =>
+    new Promise((resolve, reject) => {
+      if (waiting.size === 0) setTimeout(flush, BATCH_WINDOW_MS);
+      waiting.set(symbol, { resolve, reject });
+    });
+}
+
+/** The app's sparkline cache. */
 export const sparklineCache = createSparklineCache({
-  fetchCloses: async (symbol) => (await api.getHistory(symbol, '1D')).bars.map((bar) => bar.close),
+  fetchCloses: batchCloses((symbols) => api.getSparklines(symbols)),
 });

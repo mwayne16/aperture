@@ -1,4 +1,6 @@
+import type { QuoteSummary, Sparkline } from '@aperture/shared/marketData';
 import type {
+  AlertEvent,
   AssetClass,
   ChartRange,
   CreateAlertInput,
@@ -13,8 +15,8 @@ import type {
 } from '../domain/types';
 
 /**
- * Mirrors the future backend HTTP API. The prototype implements it in `mock/mockApi.ts`.
- * Every method is async and rejects with `ApiError` on failure, matching the backend's error envelope:
+ * The server's HTTP API. `live/httpApi.ts` calls the server, and `mock/mockApi.ts` simulates it for the
+ * demo and tests. Every method rejects with `ApiError` on failure, matching the server's error envelope:
  * `{ error: { code, message, details? } }`.
  */
 export interface MarketApi {
@@ -32,6 +34,8 @@ export interface MarketApi {
   /** Changing condition or targetPrice, or enabling a disabled alert, re-arms it. */
   updateAlert(id: string, input: UpdateAlertInput): Promise<PriceAlert>;
   deleteAlert(id: string): Promise<void>;
+  /** The newest alert triggers, newest first, including those from while the app was closed. */
+  listAlertEvents(limit?: number): Promise<AlertEvent[]>;
 
   /** Case-insensitive match on symbol prefix first, then company-name substring. Max `limit` results. */
   searchInstruments(query: string, limit?: number): Promise<Instrument[]>;
@@ -46,9 +50,16 @@ export interface MarketApi {
    * caps live subscriptions). Unknown symbols come back with status 'unavailable'. Order follows `symbols`.
    */
   getSnapshots(symbols: readonly string[]): Promise<Quote[]>;
+  /** The latest price of every instrument in an asset class, in symbol order, for browsing. */
+  getAllQuotes(assetClass: AssetClass): Promise<QuoteSummary[]>;
+  /** One day of closing prices per symbol, for small price lines. At most 200 symbols; order follows `symbols`. */
+  getSparklines(symbols: readonly string[]): Promise<Sparkline[]>;
   /** Today's biggest stock gainers and losers and the most active stocks, `limit` each (default 5). */
   getMovers(limit?: number): Promise<MarketMovers>;
-  /** Recent news, newest first, limited to articles about `symbols` when given. Default limit 10. */
+  /**
+   * Recent news in the server's order: the most relevant first for the general feed, or newest first for
+   * articles about `symbols`. Default limit 10.
+   */
   getNews(options?: { symbols?: readonly string[]; limit?: number }): Promise<NewsItem[]>;
 }
 

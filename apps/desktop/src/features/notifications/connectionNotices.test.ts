@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_CONNECTION } from '../../data/connectionStore';
 import type { ConnectionInfo, ConnectionState } from '../../domain/types';
-import { FLAP_WINDOW_MS, formatDuration, outageNotification, trackOutage, type Outage } from './connectionNotices';
+import {
+  FLAP_WINDOW_MS,
+  formatDuration,
+  outageNotification,
+  trackOutage,
+  type Outage,
+} from './connectionNotices';
 
 const T0 = Date.parse('2026-10-30T18:05:09.000Z'); // 14:05:09 ET
 
@@ -31,14 +37,20 @@ describe('trackOutage', () => {
       ['connected', T0 + 4000],
     ]);
     expect(changes).toEqual([
-      { id: 'o1', feedName: 'Simulated feed', startedAt: T0, lastDropAt: T0, drops: 1, restoredAt: null },
-      { id: 'o1', feedName: 'Simulated feed', startedAt: T0, lastDropAt: T0, drops: 1, restoredAt: T0 + 4000 },
+      { id: 'o1', peer: 'Simulated feed', startedAt: T0, lastDropAt: T0, drops: 1, restoredAt: null },
+      { id: 'o1', peer: 'Simulated feed', startedAt: T0, lastDropAt: T0, drops: 1, restoredAt: T0 + 4000 },
     ]);
   });
 
   it('ignores retries while the connection stays down', () => {
     let outage = trackOutage(null, 'connected', info('reconnecting'), T0, () => 'o1');
-    const same = trackOutage(outage, 'reconnecting', { ...info('reconnecting'), reconnectAttempt: 3 }, T0 + 9000, () => 'o2');
+    const same = trackOutage(
+      outage,
+      'reconnecting',
+      { ...info('reconnecting'), reconnectAttempt: 3 },
+      T0 + 9000,
+      () => 'o2',
+    );
     expect(same).toBe(outage);
     // A deliberate disconnect and a new attempt during the outage still belong to it.
     outage = trackOutage(outage, 'reconnecting', info('disconnected'), T0 + 10_000, () => 'o3');
@@ -73,7 +85,13 @@ describe('trackOutage', () => {
       ['reconnecting', T0 + 28_000 + FLAP_WINDOW_MS],
     ]);
     expect(new Set(changes.map((o) => o.id))).toEqual(new Set(['o1']));
-    expect(outage).toMatchObject({ id: 'o1', drops: 3, startedAt: T0, lastDropAt: T0 + 28_000 + FLAP_WINDOW_MS, restoredAt: null });
+    expect(outage).toMatchObject({
+      id: 'o1',
+      drops: 3,
+      startedAt: T0,
+      lastDropAt: T0 + 28_000 + FLAP_WINDOW_MS,
+      restoredAt: null,
+    });
   });
 
   it('starts a new outage once the connection has been stable for longer than the window', () => {
@@ -91,7 +109,14 @@ describe('trackOutage', () => {
 });
 
 describe('outageNotification', () => {
-  const base: Outage = { id: 'o1', feedName: 'Simulated feed', startedAt: T0, lastDropAt: T0, drops: 1, restoredAt: null };
+  const base: Outage = {
+    id: 'o1',
+    peer: 'Simulated feed',
+    startedAt: T0,
+    lastDropAt: T0,
+    drops: 1,
+    restoredAt: null,
+  };
 
   it('describes a single drop, then its recovery with the time offline', () => {
     expect(outageNotification(base)).toEqual({

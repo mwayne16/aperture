@@ -234,7 +234,9 @@ describe('DiscoverPage', () => {
     const star = within(rowFor('JPM')).getByRole('button', { name: 'Watch JPM' });
     await user.click(star);
     await waitFor(() => {
-      expect(useToastStore.getState().toasts.map((t) => t.title)).toContain("Couldn't add JPM to your watchlist");
+      expect(useToastStore.getState().toasts.map((t) => t.title)).toContain(
+        "Couldn't add JPM to your watchlist",
+      );
     });
     expect(star).toHaveAttribute('aria-pressed', 'false');
   });
@@ -290,7 +292,7 @@ describe('DiscoverPage', () => {
 
   it('keeps the rows and offers Retry when prices fail to load', async () => {
     const user = userEvent.setup();
-    vi.spyOn(api, 'getSnapshots').mockRejectedValueOnce(unavailable());
+    vi.spyOn(api, 'getAllQuotes').mockRejectedValueOnce(unavailable());
     renderDiscover();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't load prices. Service down (simulated).");
@@ -343,17 +345,16 @@ describe('DiscoverPage polling', () => {
     vi.useRealTimers();
   });
 
-  it('refreshes the visible tab’s prices every 12 seconds', async () => {
-    const getSnapshots = vi.spyOn(api, 'getSnapshots');
+  it('refreshes the visible tab’s prices every 30 seconds', async () => {
+    const getAllQuotes = vi.spyOn(api, 'getAllQuotes');
     renderDiscover('/discover/etfs');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(getSnapshots).toHaveBeenCalledTimes(1);
-    expect(getSnapshots.mock.calls[0]?.[0]).toContain('SPY');
+    expect(getAllQuotes).toHaveBeenCalledExactlyOnceWith('etf');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(12_000);
+      await vi.advanceTimersByTimeAsync(30_000);
     });
-    expect(getSnapshots).toHaveBeenCalledTimes(2);
+    expect(getAllQuotes).toHaveBeenCalledTimes(2);
   });
 });

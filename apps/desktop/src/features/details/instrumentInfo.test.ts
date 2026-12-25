@@ -36,12 +36,16 @@ describe('sessionNow', () => {
 });
 
 describe('dataSourceNote', () => {
-  it('says the data is simulated in the prototype and names the future feed', () => {
-    expect(dataSourceNote(true)).toMatch(/^Simulated/);
-    expect(dataSourceNote(true)).toContain('Alpaca IEX');
+  it('says the data is simulated in the demo', () => {
+    expect(dataSourceNote('stock', true, 'Simulated feed')).toMatch(/^Simulated/);
   });
 
   it('is honest about the IEX feed: one exchange, IEX-only volume', () => {
-    expect(dataSourceNote(false)).toContain('IEX-only volume');
+    expect(dataSourceNote('stock', false, 'Alpaca IEX')).toContain('IEX-only volume');
+  });
+
+  it('makes no IEX claim for crypto or for a feed that covers every exchange', () => {
+    expect(dataSourceNote('crypto', false, 'Alpaca IEX')).not.toContain('IEX');
+    expect(dataSourceNote('etf', false, 'Alpaca SIP')).toBe('Alpaca SIP feed.');
   });
 });

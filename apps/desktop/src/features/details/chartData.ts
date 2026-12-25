@@ -14,6 +14,7 @@ import {
 } from 'lightweight-charts';
 import type { ThemeColors } from '../../components/ui/theme';
 import type { Bar } from '../../domain/types';
+import { priceDecimals } from '../../lib/format';
 
 /** How the price series is drawn: OHLC candles, or a line through the closes. */
 export type ChartStyle = 'candles' | 'line';
@@ -27,7 +28,9 @@ export type ChartStyle = 'candles' | 'line';
 export function chartableBars(bars: readonly Bar[]): readonly Bar[] {
   const valid = (bar: Bar) =>
     [bar.time, bar.open, bar.high, bar.low, bar.close, bar.volume].every((value) => Number.isFinite(value));
-  const ordered = bars.every((bar, i) => valid(bar) && (i === 0 || bar.time > (bars[i - 1]?.time ?? -Infinity)));
+  const ordered = bars.every(
+    (bar, i) => valid(bar) && (i === 0 || bar.time > (bars[i - 1]?.time ?? -Infinity)),
+  );
   if (ordered) return bars;
   const byTime = new Map<number, Bar>();
   for (const bar of bars) if (valid(bar)) byTime.set(bar.time, bar);
@@ -55,6 +58,17 @@ export function toVolume(bars: readonly Bar[], palette: ChartPalette): Histogram
     value: bar.volume,
     color: bar.close >= bar.open ? palette.volumeUp : palette.volumeDown,
   }));
+}
+
+/**
+ * True when `next` is the same chart as `previous` with newer bars, rather than another range: both ends
+ * moved by little compared to the time the chart covers.
+ */
+export function isRefresh(previous: readonly Bar[], next: readonly Bar[]): boolean {
+  const [oldFirst, oldLast, first, last] = [previous[0], previous.at(-1), next[0], next.at(-1)];
+  if (!oldFirst || !oldLast || !first || !last) return false;
+  const tolerance = (oldLast.time - oldFirst.time) * 0.05;
+  return Math.abs(first.time - oldFirst.time) <= tolerance && Math.abs(last.time - oldLast.time) <= tolerance;
 }
 
 /** Index of the bar opening at `time` (bars sorted by time), or -1. */
@@ -127,10 +141,16 @@ export function chartPalette(colors: ThemeColors): ChartPalette {
 export function includePrice(info: AutoscaleInfo | null, price: number | null): AutoscaleInfo | null {
   if (price === null || !Number.isFinite(price) || !info?.priceRange) return info;
   const { minValue, maxValue } = info.priceRange;
-  return { ...info, priceRange: { minValue: Math.min(minValue, price), maxValue: Math.max(maxValue, price) } };
+  return {
+    ...info,
+    priceRange: { minValue: Math.min(minValue, price), maxValue: Math.max(maxValue, price) },
+  };
 }
 
-export function chartThemeOptions(palette: ChartPalette, fontFamily: string | undefined): DeepPartial<ChartOptions> {
+export function chartThemeOptions(
+  palette: ChartPalette,
+  fontFamily: string | undefined,
+): DeepPartial<ChartOptions> {
   return {
     layout: {
       background: { type: ColorType.Solid, color: palette.background },
@@ -146,8 +166,16 @@ export function chartThemeOptions(palette: ChartPalette, fontFamily: string | un
     timeScale: { borderColor: palette.border },
     crosshair: {
       mode: CrosshairMode.Normal,
-      vertLine: { color: palette.crosshair, style: LineStyle.Dotted, labelBackgroundColor: palette.labelBackground },
-      horzLine: { color: palette.crosshair, style: LineStyle.Dotted, labelBackgroundColor: palette.labelBackground },
+      vertLine: {
+        color: palette.crosshair,
+        style: LineStyle.Dotted,
+        labelBackgroundColor: palette.labelBackground,
+      },
+      horzLine: {
+        color: palette.crosshair,
+        style: LineStyle.Dotted,
+        labelBackgroundColor: palette.labelBackground,
+      },
     },
   };
 }
@@ -160,6 +188,12 @@ export function candleOptions(palette: ChartPalette): CandlestickSeriesPartialOp
     wickDownColor: palette.down,
     borderVisible: false,
   };
+}
+
+/** The price scale's smallest step. The library's default of 0.01 would flatten a coin worth less. */
+export function priceStep(bars: readonly Bar[]): { precision: number; minMove: number } {
+  const precision = priceDecimals(bars.at(-1)?.close ?? 1);
+  return { precision, minMove: 10 ** -precision };
 }
 
 export function lineOptions(palette: ChartPalette): LineSeriesPartialOptions {
@@ -182,7 +216,11 @@ const TOOLTIP_GAP = 14;
  * Tooltip position next to the crosshair point. It sits right of and below the point, flips to the
  * other side near the right or bottom edge, and stays inside the chart.
  */
-export function placeTooltip(point: { x: number; y: number }, area: Size, tooltip: Size): { left: number; top: number } {
+export function placeTooltip(
+  point: { x: number; y: number },
+  area: Size,
+  tooltip: Size,
+): { left: number; top: number } {
   const right = point.x + TOOLTIP_GAP;
   const left = right + tooltip.width <= area.width ? right : point.x - TOOLTIP_GAP - tooltip.width;
   const below = point.y + TOOLTIP_GAP;

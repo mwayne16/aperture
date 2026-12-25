@@ -25,8 +25,10 @@ import {
   chartableBars,
   findBarIndex,
   includePrice,
+  isRefresh,
   lineOptions,
   placeTooltip,
+  priceStep,
   toCandles,
   toLine,
   toVolume,
@@ -49,8 +51,7 @@ interface PriceChartProps {
 }
 
 type PriceSeries =
-  | { style: 'candles'; series: ISeriesApi<'Candlestick'> }
-  | { style: 'line'; series: ISeriesApi<'Line'> };
+  { style: 'candles'; series: ISeriesApi<'Candlestick'> } | { style: 'line'; series: ISeriesApi<'Line'> };
 
 /** Chart objects plus the latest values the chart's callbacks read. */
 interface ChartHandles {
@@ -85,15 +86,23 @@ function addPriceSeries(handles: ChartHandles, style: ChartStyle): PriceSeries {
   const common = {
     priceLineVisible: false,
     lastValueVisible: false,
-    autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => includePrice(original(), handles.livePrice),
+    autoscaleInfoProvider: (original: () => AutoscaleInfo | null) =>
+      includePrice(original(), handles.livePrice),
   };
   if (style === 'line') {
-    return { style, series: handles.chart.addSeries(LineSeries, { ...lineOptions(handles.palette), ...common }) };
+    return {
+      style,
+      series: handles.chart.addSeries(LineSeries, { ...lineOptions(handles.palette), ...common }),
+    };
   }
-  return { style, series: handles.chart.addSeries(CandlestickSeries, { ...candleOptions(handles.palette), ...common }) };
+  return {
+    style,
+    series: handles.chart.addSeries(CandlestickSeries, { ...candleOptions(handles.palette), ...common }),
+  };
 }
 
 function fillPrice(price: PriceSeries, bars: readonly Bar[]): void {
+  price.series.applyOptions({ priceFormat: { type: 'price', ...priceStep(bars) } });
   if (price.style === 'line') price.series.setData(toLine(bars));
   else price.series.setData(toCandles(bars));
 }
@@ -196,10 +205,15 @@ export function PriceChart({ bars, timeframe, live, summary, chartStyle = 'candl
   useEffect(() => {
     const handles = handlesRef.current;
     if (!handles) return;
+    const timeScale = handles.chart.timeScale();
+    const visible = timeScale.getVisibleLogicalRange();
+    const zoomedIn = visible !== null && (visible.from > 1 || visible.to < handles.bars.length - 2);
+    // ** Newer bars of the same chart must not undo the user's zoom.
+    const keepView = zoomedIn && isRefresh(handles.bars, chartBars);
     handles.bars = chartBars;
     if (handles.price) fillPrice(handles.price, chartBars);
     handles.volume.setData(toVolume(chartBars, handles.palette));
-    handles.chart.timeScale().fitContent();
+    if (!keepView) timeScale.fitContent();
   }, [chartBars]);
 
   const livePrice = live?.price ?? null;
@@ -293,7 +307,9 @@ export function PriceChart({ bars, timeframe, live, summary, chartStyle = 'candl
   };
 
   // ** An inspection whose time isn't in the current bars (the range just changed) shows nothing.
-  const details = inspection ? describeBar(chartBars, findBarIndex(chartBars, inspection.time), timeframe) : null;
+  const details = inspection
+    ? describeBar(chartBars, findBarIndex(chartBars, inspection.time), timeframe)
+    : null;
   const position = inspection && details ? placeTooltip(inspection, inspection, TOOLTIP_SIZE) : null;
 
   return (
@@ -310,11 +326,15 @@ export function PriceChart({ bars, timeframe, live, summary, chartStyle = 'candl
         onBlur={clearInspection}
       />
       <p id={hintId} className="visually-hidden">
-        Use the arrow keys to inspect bars, Shift with an arrow to move ten bars, and Home or End for the first or
-        last bar.
+        Use the arrow keys to inspect bars, Shift with an arrow to move ten bars, and Home or End for the
+        first or last bar.
       </p>
       {details && position && (
-        <div className="price-chart__tooltip" style={{ left: position.left, top: position.top }} aria-hidden="true">
+        <div
+          className="price-chart__tooltip"
+          style={{ left: position.left, top: position.top }}
+          aria-hidden="true"
+        >
           <p className="price-chart__tooltip-time">{details.time}</p>
           <dl className="price-chart__tooltip-values">
             {details.rows.map((row) => (

@@ -4,12 +4,25 @@
     {
       "name": "desktop",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "dev",
-        "--workspace",
-        "@aperture/desktop"
-      ],
+      "runtimeArgs": ["run", "dev", "--workspace", "@aperture/desktop"],
+      "port": 5173
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--workspace", "@aperture/server"],
+      "port": 4100
+    },
+    {
+      "name": "demo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:demo", "--workspace", "@aperture/desktop"],
       "port": 5173
     }
   ]

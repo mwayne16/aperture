@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'wouter';
 import { decodeParam, paths } from '../../app/routes';
 import { useUiStore } from '../../app/uiStore';
+import { realtime } from '../../data/dataLayer';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -31,7 +32,12 @@ export function StockPage() {
   const symbol = checked.ok ? checked.value : null;
 
   useEffect(() => {
-    if (symbol !== null) useUiStore.getState().selectSymbol(symbol);
+    if (symbol === null) return;
+    useUiStore.getState().selectSymbol(symbol);
+    realtime.setFocus(symbol);
+    return () => {
+      realtime.setFocus(null);
+    };
   }, [symbol]);
 
   if (!checked.ok) {
@@ -61,7 +67,9 @@ function SymbolPage({ symbol }: { symbol: string }) {
           The data provider doesn't know this symbol. Check the ticker and try again.
         </NoInstrument>
       )}
-      {view.status === 'ready' && view.instrument !== null && <PageBody symbol={symbol} instrument={view.instrument} />}
+      {view.status === 'ready' && view.instrument !== null && (
+        <PageBody symbol={symbol} instrument={view.instrument} />
+      )}
       {view.status === 'error' && <PageBody symbol={symbol} instrument={null} onRetry={retry} />}
     </div>
   );
