@@ -20,11 +20,7 @@ export function NewsCard({ symbol }: { symbol: string }) {
     <StockCard
       title="News"
       className="news-card"
-      meta={
-        simulated && (
-          <SimulatedBadge title="Sample headlines, not real news" />
-        )
-      }
+      meta={simulated && <SimulatedBadge title="Sample headlines, not real news" />}
     >
       {view.status === 'loading' && (
         <div className="news-card__loading" aria-busy="true">
@@ -62,8 +58,16 @@ function NewsList({ items }: { items: NewsItem[] }) {
     <ul className="news-list">
       {items.map((item) => (
         <li key={item.id} className="news-item">
-          <h3 className="news-item__headline">{item.headline}</h3>
-          <p className="news-item__summary">{item.summary}</p>
+          <h3 className="news-item__headline">
+            {item.url !== null && !item.simulated ? (
+              <a href={item.url} target="_blank" rel="noreferrer">
+                {item.headline}
+              </a>
+            ) : (
+              item.headline
+            )}
+          </h3>
+          {item.summary !== '' && <p className="news-item__summary">{item.summary}</p>}
           <p className="news-item__meta">
             <span>{item.source}</span>
             <time dateTime={item.publishedAt}>{formatAge(Date.parse(item.publishedAt), now)}</time>

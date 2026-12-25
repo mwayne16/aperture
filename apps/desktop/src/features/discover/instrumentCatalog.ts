@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { api } from '../../data/dataLayer';
 import type { AssetClass, Instrument } from '../../domain/types';
 
@@ -7,8 +6,6 @@ import type { AssetClass, Instrument } from '../../domain/types';
  * than a session lasts. Concurrent loads share one request, and a failure is not kept, so the next
  * load tries again.
  */
-
-const ASSET_CLASSES: readonly AssetClass[] = ['stock', 'etf', 'crypto'];
 
 type InstrumentList = readonly Instrument[];
 
@@ -60,37 +57,3 @@ function createInstrumentCatalog(
 }
 
 export const instrumentCatalog = createInstrumentCatalog((assetClass) => api.listInstruments(assetClass));
-
-function directoryOfLoaded(): ReadonlyMap<string, Instrument> {
-  const directory = new Map<string, Instrument>();
-  for (const assetClass of ASSET_CLASSES) {
-    for (const instrument of instrumentCatalog.peek(assetClass) ?? [])
-      directory.set(instrument.symbol, instrument);
-  }
-  return directory;
-}
-
-/**
- * Every known instrument by symbol, for labelling symbols with their names. Starts with what is
- * already loaded and fills in as the other asset classes arrive. Failures leave names out; they are
- * a nicety, never a reason to show an error.
- */
-export function useInstrumentDirectory(): ReadonlyMap<string, Instrument> {
-  const [directory, setDirectory] = useState(directoryOfLoaded);
-  useEffect(() => {
-    let active = true;
-    for (const assetClass of ASSET_CLASSES) {
-      if (instrumentCatalog.peek(assetClass)) continue;
-      instrumentCatalog.load(assetClass).then(
-        () => {
-          if (active) setDirectory(directoryOfLoaded());
-        },
-        () => undefined,
-      );
-    }
-    return () => {
-      active = false;
-    };
-  }, []);
-  return directory;
-}

@@ -1,4 +1,5 @@
 import type { ConnectionState, DataStatus, Quote } from '../../domain/types';
+import { isIexOnly } from './instrumentInfo';
 import { EMPTY_VALUE, formatPrice, formatVolume } from '../../lib/format';
 
 /** Presentation rules for the live quote in the detail panel. */
@@ -79,6 +80,15 @@ export interface LiveLine {
 export function liveLine(quote: Quote | undefined): LiveLine | null {
   if (quote?.last == null || !Number.isFinite(quote.last) || quote.status === 'unavailable') return null;
   return { price: quote.last, label: describeStatus(quote.status).label, muted: quote.status === 'stale' };
+}
+
+/** What the volume numbers count, since no source here covers the whole market. */
+export function volumeNote(symbol: string, simulated: boolean, feedName: string): string {
+  if (simulated) return 'Prices and volume are simulated, not real market data.';
+  if (symbol.includes('/')) return "Volume counts coins traded on Alpaca's own venue.";
+  return isIexOnly(feedName)
+    ? 'Volume counts trades on the IEX exchange only, a small part of all trading.'
+    : `Prices and volume come from ${feedName}.`;
 }
 
 /** True while a first quote can still arrive, so a missing quote reads as loading rather than absent. */

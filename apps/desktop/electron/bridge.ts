@@ -7,6 +7,8 @@ export interface DesktopBridge {
   platform: string;
   /** Runtime versions shown in Settings → About. */
   versions: { electron: string; chrome: string };
+  /** Where the Aperture server listens, or null for the default address. */
+  serverUrl: string | null;
   /**
    * Asks for a native notification. The main process shows it only while no app window is focused,
    * since the app shows its own toast otherwise, and ignores a malformed request.

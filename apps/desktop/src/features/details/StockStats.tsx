@@ -2,10 +2,11 @@ import { RotateCw } from 'lucide-react';
 import { useId, useMemo, useRef, type ReactNode } from 'react';
 import { IconButton } from '../../components/ui/IconButton';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { useConnectionStore } from '../../data/connectionStore';
 import { useQuote } from '../../data/quoteStore';
 import type { Quote } from '../../domain/types';
 import { formatPrice, formatVolume } from '../../lib/format';
-import { quoteStats } from './quoteView';
+import { quoteStats, volumeNote } from './quoteView';
 import { averageDailyVolume, priceRange, rangePosition, type PriceRange } from './historyStats';
 import { useHistory, type HistoryView } from './useHistory';
 import { useNow } from './useNow';
@@ -19,6 +20,8 @@ const MINUTE_MS = 60_000;
  */
 export function StockStats({ symbol }: { symbol: string }) {
   const quote = useQuote(symbol);
+  const simulated = useConnectionStore((s) => s.connection.simulated);
+  const feedName = useConnectionStore((s) => s.connection.feedName);
   const headingId = useId();
   return (
     <section className="stock-stats" aria-labelledby={headingId}>
@@ -35,9 +38,7 @@ export function StockStats({ symbol }: { symbol: string }) {
         <AverageVolume symbol={symbol} />
         <YearRange symbol={symbol} quote={quote} />
       </dl>
-      <p className="stock-stats__note">
-        Prices and volume are simulated. With the Alpaca IEX feed, volume will count IEX trades only.
-      </p>
+      <p className="stock-stats__note">{volumeNote(symbol, simulated, feedName)}</p>
     </section>
   );
 }

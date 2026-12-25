@@ -1,3 +1,4 @@
+import { MAX_REALTIME_SUBSCRIPTIONS } from '@aperture/shared/realtime';
 import { useEffect, useMemo } from 'react';
 import type { PriceAlert } from '../domain/types';
 import { realtime } from '../data/dataLayer';
@@ -17,8 +18,8 @@ interface SubscriptionSources {
 /**
  * Symbols the UI needs live quotes for: the watchlist, the selected symbol, the symbol typed
  * into the alert dialog, and every alert's symbol. Disabled alerts are included so the alerts panel
- * never shows a frozen last price as current.
- * Sorted and unique.
+ * never shows a frozen last price as current. The server caps a connection's subscriptions, so past that
+ * limit the last alerts go without a live price. Sorted and unique.
  */
 export function subscribedSymbols({
   watchlist,
@@ -30,7 +31,7 @@ export function subscribedSymbols({
   if (selected !== null) symbols.add(selected);
   if (alertDraft !== null) symbols.add(alertDraft);
   for (const alert of alerts) symbols.add(alert.symbol);
-  return [...symbols].sort();
+  return [...symbols].slice(0, MAX_REALTIME_SUBSCRIPTIONS).sort();
 }
 
 /**

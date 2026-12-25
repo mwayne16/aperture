@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
+import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
 import { api } from '../../data/dataLayer';
 import type { Instrument } from '../../domain/types';
 
@@ -80,6 +81,7 @@ export function useInstrument(symbol: string): { view: InstrumentView; retry: ()
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
   }, []);
+  useRetryOnReconnect(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
 
   if (settled?.requestKey === requestKey) return { view: settled.view, retry };
   const known = lookups.get(symbol);

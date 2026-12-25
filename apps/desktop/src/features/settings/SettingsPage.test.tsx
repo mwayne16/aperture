@@ -92,6 +92,7 @@ describe('SettingsPage', () => {
 
   it('turns desktop notifications off and on in the desktop app', async () => {
     window.aperture = {
+      serverUrl: null,
       platform: 'win32',
       versions: { electron: '45.0.0', chrome: '146.0.0' },
       notify: vi.fn(),
@@ -123,17 +124,13 @@ describe('SettingsPage', () => {
     expect(within(charts).getByRole('radio', { name: 'Line' })).toBeChecked();
   });
 
-  it('describes the simulated source and the planned IEX feed honestly', () => {
+  it('says the prices are simulated in the demo', () => {
     renderPage();
     const market = card('Market data');
     expect(within(market).getByText('Simulated feed')).toBeInTheDocument();
     expect(within(market).getByText('Simulated')).toBeInTheDocument();
     expect(within(market).getByText('Connected')).toBeInTheDocument();
-    expect(within(market).getByText('Alpaca — IEX (free)')).toBeInTheDocument();
-    expect(within(market).getByText(/from the IEX exchange only/)).toBeInTheDocument();
-    expect(within(market).getByText(/Volume counts IEX trades only/)).toBeInTheDocument();
-    expect(within(market).getByText(/No fundamentals/)).toBeInTheDocument();
-    expect(within(market).getByText(/API keys are configured in the backend later/)).toBeInTheDocument();
+    expect(within(market).getByText(/They are not real market data/)).toBeInTheDocument();
 
     act(() => {
       useConnectionStore
@@ -141,6 +138,24 @@ describe('SettingsPage', () => {
         .setConnection({ ...INITIAL_CONNECTION, state: 'reconnecting', reconnectAttempt: 2 });
     });
     expect(within(market).getByText('Reconnecting (attempt 2)')).toBeInTheDocument();
+  });
+
+  it('describes the real feed honestly when connected to the server', () => {
+    useConnectionStore.getState().setConnection({
+      ...INITIAL_CONNECTION,
+      state: 'connected',
+      simulated: false,
+      feedName: 'Alpaca IEX',
+      error: 'Live stock prices are interrupted.',
+    });
+    renderPage();
+    const market = card('Market data');
+    expect(within(market).getByText('Alpaca IEX')).toBeInTheDocument();
+    expect(within(market).queryByText('Simulated')).not.toBeInTheDocument();
+    expect(within(market).getByText('Live stock prices are interrupted.')).toBeInTheDocument();
+    expect(within(market).getByText(/from the IEX exchange only/)).toBeInTheDocument();
+    expect(within(market).getByText(/Volume counts IEX trades only/)).toBeInTheDocument();
+    expect(within(market).getByText(/No fundamentals/)).toBeInTheDocument();
   });
 
   it('resets the demo data after confirmation', async () => {

@@ -82,7 +82,14 @@ function pastDailyBars(values: { low: number; high: number; volume: number }[]):
 }
 
 function history(symbol: string, range: ChartRange, bars: Bar[]): HistoryResult {
-  return { symbol, range, timeframe: range === '1D' ? '5Min' : '1Day', bars, truncated: false, simulated: true };
+  return {
+    symbol,
+    range,
+    timeframe: range === '1D' ? '5Min' : '1Day',
+    bars,
+    truncated: false,
+    simulated: true,
+  };
 }
 
 interface PendingHistory {
@@ -131,7 +138,11 @@ function alert(id: string, overrides: Partial<PriceAlert> = {}): PriceAlert {
   };
 }
 
-function setAlerts(alerts: PriceAlert[], status: 'loading' | 'ready' | 'error' = 'ready', error: string | null = null) {
+function setAlerts(
+  alerts: PriceAlert[],
+  status: 'loading' | 'ready' | 'error' = 'ready',
+  error: string | null = null,
+) {
   act(() => {
     useAlertStore.setState({ alerts, confirmed: alerts, status, error });
   });
@@ -167,7 +178,9 @@ function headerText(text: string) {
 beforeEach(() => {
   updateSimulation({ apiLatencyMs: 0 });
   act(() => {
-    useConnectionStore.getState().setConnection({ ...INITIAL_CONNECTION, state: 'connected', simulated: true });
+    useConnectionStore
+      .getState()
+      .setConnection({ ...INITIAL_CONNECTION, state: 'connected', simulated: true });
   });
   setAlerts([]);
   setWatchlist([]);
@@ -237,7 +250,7 @@ describe('StockPage header', () => {
     const spy = vi.spyOn(api, 'getInstrument');
     renderPage('/symbol/abc123');
     expect(screen.getByRole('heading', { level: 1, name: 'abc123' })).toBeInTheDocument();
-    expect(screen.getByText('“abc123” isn\'t a valid symbol')).toBeInTheDocument();
+    expect(screen.getByText("“abc123” isn't a valid symbol")).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
     expect(useUiStore.getState().selectedSymbol).toBeNull();
   });
@@ -275,7 +288,10 @@ describe('StockPage header', () => {
 
   it('pops the page out into its own window, and says so when the window is blocked', async () => {
     const focus = vi.fn();
-    const open = vi.spyOn(window, 'open').mockReturnValueOnce({ focus } as unknown as Window).mockReturnValueOnce(null);
+    const open = vi
+      .spyOn(window, 'open')
+      .mockReturnValueOnce({ focus } as unknown as Window)
+      .mockReturnValueOnce(null);
     renderPage('/symbol/BTC%2FUSD');
     const button = await screen.findByRole('button', { name: 'Open BTC/USD in a new window' });
     await userEvent.click(button);
@@ -323,7 +339,9 @@ describe('StockPage watch toggle', () => {
 
   it('reports a failed add', async () => {
     act(() => {
-      useWatchlistStore.setState({ addSymbol: () => Promise.reject(new ApiError('UNAVAILABLE', 'Service down', 503)) });
+      useWatchlistStore.setState({
+        addSymbol: () => Promise.reject(new ApiError('UNAVAILABLE', 'Service down', 503)),
+      });
     });
     setWatchlist([]);
     renderPage('/symbol/AAPL');
@@ -381,7 +399,14 @@ describe('StockPage chart', () => {
     const { spy, settle } = controlHistory();
     renderPage('/symbol/AAPL');
     await screen.findByRole('radiogroup', { name: 'Chart style' });
-    await settle('AAPL', '1D', pastDailyBars([{ low: 1, high: 2, volume: 5 }, { low: 2, high: 3, volume: 5 }]));
+    await settle(
+      'AAPL',
+      '1D',
+      pastDailyBars([
+        { low: 1, high: 2, volume: 5 },
+        { low: 2, high: 3, volume: 5 },
+      ]),
+    );
     await waitFor(() => {
       expect(seriesOf(liveChart(), 'Candlestick').data).toHaveLength(2);
     });
@@ -435,22 +460,32 @@ describe('StockPage statistics', () => {
     expect(within(stats).getByText('Spread').nextElementSibling).toHaveTextContent(/^0\.04$/);
     expect(within(stats).getAllByText('Loading')).toHaveLength(2);
 
-    await settle('AAPL', '3M', pastDailyBars([
-      { low: 1, high: 2, volume: 1_000_000 },
-      { low: 1, high: 2, volume: 3_000_000 },
-    ]));
+    await settle(
+      'AAPL',
+      '3M',
+      pastDailyBars([
+        { low: 1, high: 2, volume: 1_000_000 },
+        { low: 1, high: 2, volume: 3_000_000 },
+      ]),
+    );
     expect(within(stats).getByText('Avg volume (3M)').nextElementSibling).toHaveTextContent('2.00M');
 
-    await settle('AAPL', '1Y', pastDailyBars([
-      { low: 100, high: 120, volume: 1 },
-      { low: 110, high: 200, volume: 1 },
-    ]));
+    await settle(
+      'AAPL',
+      '1Y',
+      pastDailyBars([
+        { low: 100, high: 120, volume: 1 },
+        { low: 110, high: 200, volume: 1 },
+      ]),
+    );
     const range = within(stats).getByRole('img');
     expect(range).toHaveAccessibleName(
       'From 100.00 to 200.00. The current price, 150.00, is 50% of the way up.',
     );
     expect(within(stats).getByText('52-week range').nextElementSibling).toHaveTextContent('100.00200.00');
-    expect(within(stats).getByText(/volume will count IEX trades only/)).toBeInTheDocument();
+    expect(
+      within(stats).getByText('Prices and volume are simulated, not real market data.'),
+    ).toBeInTheDocument();
   });
 
   it('never shows fundamentals the provider does not have', async () => {

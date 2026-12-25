@@ -1,12 +1,9 @@
 import { create } from 'zustand';
-import {
-  normalizeInbox,
-  parseStoredInbox,
-  serializeInbox,
-  type AppNotification,
-} from './notificationRules';
+import { SIMULATED } from '../../data/dataSource';
+import { normalizeInbox, parseStoredInbox, serializeInbox, type AppNotification } from './notificationRules';
 
-export const NOTIFICATIONS_STORAGE_KEY = 'aperture.notifications';
+/** The demo keeps its own inbox, so simulated triggers never sit among real ones. */
+export const NOTIFICATIONS_STORAGE_KEY = SIMULATED ? 'aperture.notifications' : 'aperture.notifications.live';
 
 type NewNotification = Omit<AppNotification, 'read'>;
 
@@ -76,7 +73,9 @@ export const useNotificationStore = create<NotificationState>()((set) => ({
   },
   remove: (id) => {
     set((s) =>
-      s.notifications.some((n) => n.id === id) ? { notifications: s.notifications.filter((n) => n.id !== id) } : s,
+      s.notifications.some((n) => n.id === id)
+        ? { notifications: s.notifications.filter((n) => n.id !== id) }
+        : s,
     );
   },
   clear: () => {

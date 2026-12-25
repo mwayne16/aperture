@@ -6,6 +6,7 @@ import { paths, routes } from './app/routes';
 import { useAppStartup } from './app/useAppStartup';
 import { useGlobalShortcuts } from './app/useGlobalShortcuts';
 import { useQuoteSubscriptions } from './app/useQuoteSubscriptions';
+import { SIMULATED } from './data/dataSource';
 import { ToastViewport } from './components/ui/ToastViewport';
 import { AlertDialogHost } from './features/alerts/AlertDialogHost';
 import { AlertNotifications } from './features/alerts/AlertNotifications';
@@ -77,7 +78,7 @@ function AppShell() {
 function Overlays() {
   return (
     <div className="shell__overlays">
-      <PrototypeControls />
+      {SIMULATED && <PrototypeControls />}
       <AlertDialogHost />
       <AlertNotifications />
       <ToastViewport />

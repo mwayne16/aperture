@@ -40,7 +40,7 @@ interface ConnectionView {
 
 const DATA_NOTES: Partial<Record<QuoteFreshness, DataNote>> = {
   delayed: { label: 'Delayed', description: 'Quotes are delayed, not real time.' },
-  stale: { label: 'Stale', description: 'Quotes have stopped updating.' },
+  stale: { label: 'Stale', description: 'No recent quotes. Stock prices stop when the market closes.' },
 };
 
 /** How the connection reads in the chrome: dot tone, label and any data-quality note. */
@@ -58,7 +58,8 @@ export function describeConnection(info: ConnectionInfo, freshness: QuoteFreshne
     case 'reconnecting':
       return {
         tone: 'warning',
-        label: info.reconnectAttempt > 0 ? `Reconnecting (attempt ${info.reconnectAttempt})` : 'Reconnecting…',
+        label:
+          info.reconnectAttempt > 0 ? `Reconnecting (attempt ${info.reconnectAttempt})` : 'Reconnecting…',
         pulse: false,
         dataNote: null,
       };
@@ -88,7 +89,13 @@ export function formatLastMessage(lastMessageAt: number | null, now: number): st
 /** Secondary lines for the connection tooltip: feed, last message, retry countdown and last error. */
 export function connectionDetails(info: ConnectionInfo, now: number): string[] {
   const lines = [info.feedName, formatLastMessage(info.lastMessageAt, now)];
-  if (info.state === 'reconnecting' && info.nextRetryAt !== null) lines.push(formatRetry(info.nextRetryAt, now));
+  if (info.state === 'reconnecting' && info.nextRetryAt !== null)
+    lines.push(formatRetry(info.nextRetryAt, now));
   if (info.error) lines.push(info.error);
   return lines;
+}
+
+/** What the app itself is connected to. The market feed is a step further, behind the server. */
+export function connectionPeer(info: Pick<ConnectionInfo, 'simulated' | 'feedName'>): string {
+  return info.simulated ? info.feedName : 'Aperture server';
 }

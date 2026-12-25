@@ -102,7 +102,7 @@ describe('app chrome on the simulated feed (QA)', () => {
     advance(12_000);
     expect(topStatus()).toHaveTextContent('Connected');
     expect(within(topStatus()).getByText('Stale')).toBeInTheDocument();
-    expect(statusBar().getByText('Quotes have stopped updating.')).toBeInTheDocument();
+    expect(statusBar().getByText(/^No recent quotes\./)).toBeInTheDocument();
   });
 
   it('follows a flaky feed through a drop and its recovery', () => {

@@ -168,7 +168,12 @@ describe('connectionNotice', () => {
 
   it('warns that prices may be stale while reconnecting, with the reason and retry time', () => {
     const notice = connectionNotice(
-      connection({ state: 'reconnecting', reconnectAttempt: 2, nextRetryAt: 5_000, error: 'Simulated outage.' }),
+      connection({
+        state: 'reconnecting',
+        reconnectAttempt: 2,
+        nextRetryAt: 5_000,
+        error: 'Simulated outage.',
+      }),
     );
     expect(notice?.title).toMatch(/lost\. Prices may be stale/);
     expect(notice?.detail).toBe('Simulated outage.');
@@ -191,4 +196,14 @@ describe('retryCountdown', () => {
     expect(retryCountdown(5_000, 4_500)).toBe('Retrying now');
     expect(retryCountdown(5_000, 6_000)).toBe('Retrying now');
   });
+});
+
+it('names the Aperture server when the connection to it is lost, not the market feed behind it', () => {
+  const lost = {
+    ...INITIAL_CONNECTION,
+    simulated: false,
+    feedName: 'Alpaca IEX',
+    state: 'reconnecting',
+  } as const;
+  expect(connectionNotice(lost)?.title).toBe('Connection to Aperture server lost. Prices may be stale.');
 });

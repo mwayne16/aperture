@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isAppUrl, isExternalWebUrl, isPopOutUrl } from './navigation';
 
 const DEV = 'http://localhost:5173/';
-const PACKAGED = 'file:///C:/Program%20Files/Aperture/resources/app/out/renderer/index.html';
+const PACKAGED = 'app://aperture/index.html';
 
 describe('isAppUrl', () => {
   it('accepts the dev server document with any hash route', () => {
@@ -18,6 +18,8 @@ describe('isAppUrl', () => {
 
   it('accepts only the bundled index.html in a packaged build', () => {
     expect(isAppUrl(`${PACKAGED}#/alerts`, PACKAGED)).toBe(true);
+    expect(isAppUrl('app://other/index.html', PACKAGED)).toBe(false);
+    expect(isAppUrl('app://aperture/other.html', PACKAGED)).toBe(false);
     expect(isAppUrl('file:///C:/Windows/System32/drivers/etc/hosts', PACKAGED)).toBe(false);
     expect(isAppUrl('https://example.com/', PACKAGED)).toBe(false);
   });

@@ -1,25 +1,10 @@
 import { useConnectionStore } from '../../data/connectionStore';
 import { realtime } from '../../data/dataLayer';
-import type { AlertEvent } from '../../domain/types';
-import { triggerNotice } from '../alerts/alertDisplay';
+import { alertNotification } from './alertNotification';
 import { outageNotification, trackOutage, type Outage } from './connectionNotices';
 import { listenForNotificationClicks, showDesktopNotification } from './desktopNotifications';
-import type { AppNotification } from './notificationRules';
+import { rememberTrigger } from './missedTriggers';
 import { useNotificationStore } from './notificationStore';
-
-/** The inbox entry for one alert trigger. The event id keeps a re-delivered trigger from adding a second entry. */
-function alertNotification(event: AlertEvent, simulated: boolean): Omit<AppNotification, 'read'> {
-  const { title, description } = triggerNotice(event, simulated);
-  const at = Date.parse(event.triggeredAt);
-  return {
-    id: `alert:${event.id}`,
-    kind: 'alert',
-    title,
-    body: description,
-    at: Number.isFinite(at) ? at : Date.now(),
-    symbol: event.symbol,
-  };
-}
 
 let users = 0;
 let stopWiring: (() => void) | null = null;
@@ -39,6 +24,7 @@ function wire(): () => void {
     // ** A re-delivered trigger is already in the inbox and was already shown on the desktop.
     const isNew = !inbox.notifications.some((n) => n.id === notification.id);
     inbox.add(notification);
+    rememberTrigger(event);
     if (isNew) showDesktopNotification(notification, simulated);
   });
   const offClicks = listenForNotificationClicks();

@@ -5,11 +5,15 @@ import {
   type DesktopBridge,
   type NotificationClick,
 } from './bridge';
+import { SERVER_URL_ARGUMENT } from './serverUrl';
 
 // Runs sandboxed with context isolation: the renderer sees only this plain object, never Node or Electron.
 const bridge: DesktopBridge = {
   platform: process.platform,
   versions: { electron: process.versions.electron, chrome: process.versions.chrome },
+  serverUrl:
+    process.argv.find((arg) => arg.startsWith(SERVER_URL_ARGUMENT))?.slice(SERVER_URL_ARGUMENT.length) ??
+    null,
   notify(notification) {
     ipcRenderer.send(NOTIFY_CHANNEL, notification);
   },

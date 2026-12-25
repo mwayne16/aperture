@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { useRef, type MouseEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { paths } from '../../app/routes';
 import { Badge } from '../../components/ui/Badge';
@@ -8,7 +8,11 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { changeDirection, formatChange, formatPercent, formatPrice, formatVolume } from '../../lib/format';
 import { ariaSort, type DiscoverRow, type SortColumn, type SortState } from './discoverModel';
 import { Sparkline } from './Sparkline';
+import { useVisibleRows } from './useVisibleRows';
 import { WatchToggle } from './WatchToggle';
+
+/** Matches the fixed row height in discover.css. */
+const ROW_HEIGHT = 48;
 
 interface Column {
   id: SortColumn;
@@ -29,7 +33,8 @@ interface DiscoverTableProps {
 
 /**
  * Dense, sortable instrument table. The symbol in each row is a link, so rows are reachable with Tab
- * and open with Enter; a click anywhere else on the row opens the symbol too.
+ * and open with Enter; a click anywhere else on the row opens the symbol too. A whole market has thousands
+ * of rows, so only those near the visible part of the page are rendered.
  */
 export function DiscoverTable({
   rows,
@@ -40,6 +45,8 @@ export function DiscoverTable({
   caption,
 }: DiscoverTableProps) {
   const [, navigate] = useLocation();
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const { start, end } = useVisibleRows(bodyRef, rows.length, ROW_HEIGHT);
   const columns: Column[] = [
     { id: 'symbol', label: 'Symbol', numeric: false },
     { id: 'last', label: 'Last', numeric: true },
@@ -56,7 +63,7 @@ export function DiscoverTable({
   };
 
   return (
-    <table className="ui-table discover-table">
+    <table className="ui-table discover-table" aria-rowcount={rows.length + 1}>
       <caption className="visually-hidden">{caption}</caption>
       <thead>
         <tr>
@@ -78,14 +85,17 @@ export function DiscoverTable({
           </th>
         </tr>
       </thead>
-      <tbody>
-        {rows.map(({ instrument, quote }) => {
+      <tbody ref={bodyRef}>
+        <Spacer rows={start} />
+        {rows.slice(start, end).map(({ instrument, quote }, index) => {
           const direction = changeDirection(quote?.change);
           const tone = direction > 0 ? 'gain' : direction < 0 ? 'loss' : 'muted';
           return (
             <tr
               key={instrument.symbol}
               className="discover-row"
+              // The header is row 1.
+              aria-rowindex={start + index + 2}
               onClick={(event) => {
                 openRow(event, instrument.symbol);
               }}
@@ -124,8 +134,19 @@ export function DiscoverTable({
             </tr>
           );
         })}
+        <Spacer rows={rows.length - end} />
       </tbody>
     </table>
+  );
+}
+
+/** Keeps the space of rows that aren't rendered, so the page scrolls as if they were. */
+function Spacer({ rows }: { rows: number }) {
+  if (rows === 0) return null;
+  return (
+    <tr aria-hidden="true">
+      <td colSpan={7} className="discover-spacer" style={{ height: rows * ROW_HEIGHT }} />
+    </tr>
   );
 }
 

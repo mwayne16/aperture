@@ -1,5 +1,6 @@
 import type { ConnectionInfo, ConnectionState } from '../../domain/types';
 import { formatClock } from '../../lib/format';
+import { connectionPeer } from '../shell/connectionStatus';
 import type { AppNotification } from './notificationRules';
 
 /**
@@ -16,7 +17,8 @@ const TIME_ZONE = 'America/New_York';
 export interface Outage {
   /** Id of the inbox entry that describes this outage. */
   id: string;
-  feedName: string;
+  /** What the connection was to. */
+  peer: string;
   startedAt: number;
   lastDropAt: number;
   drops: number;
@@ -49,7 +51,14 @@ export function trackOutage(
 }
 
 function newOutage(info: ConnectionInfo, now: number, createId: () => string): Outage {
-  return { id: createId(), feedName: info.feedName, startedAt: now, lastDropAt: now, drops: 1, restoredAt: null };
+  return {
+    id: createId(),
+    peer: connectionPeer(info),
+    startedAt: now,
+    lastDropAt: now,
+    drops: 1,
+    restoredAt: null,
+  };
 }
 
 /** "4s", "2m 5s", "1h 3m". */
@@ -72,8 +81,8 @@ export function outageNotification(outage: Outage): Omit<AppNotification, 'read'
       title: 'Connection restored',
       body:
         outage.drops === 1
-          ? `${outage.feedName} is back after ${formatDuration(outage.restoredAt - outage.startedAt)} offline (lost at ${since}).`
-          : `${outage.feedName} dropped ${outage.drops} times since ${since} and is connected again.`,
+          ? `${outage.peer} is back after ${formatDuration(outage.restoredAt - outage.startedAt)} offline (lost at ${since}).`
+          : `${outage.peer} dropped ${outage.drops} times since ${since} and is connected again.`,
       at: outage.restoredAt,
     };
   }
@@ -82,8 +91,8 @@ export function outageNotification(outage: Outage): Omit<AppNotification, 'read'
     title: outage.drops === 1 ? 'Connection lost' : 'Connection unstable',
     body:
       outage.drops === 1
-        ? `${outage.feedName} stopped at ${since}. Prices may be out of date; retrying automatically.`
-        : `${outage.feedName} dropped ${outage.drops} times since ${since}. Prices may be out of date; retrying automatically.`,
+        ? `${outage.peer} stopped at ${since}. Prices may be out of date; retrying automatically.`
+        : `${outage.peer} dropped ${outage.drops} times since ${since}. Prices may be out of date; retrying automatically.`,
     at: outage.lastDropAt,
   };
 }

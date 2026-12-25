@@ -1,3 +1,4 @@
+import type { QuoteSummary } from '@aperture/shared/marketData';
 import { CircleAlert, RefreshCw, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Redirect, useLocation, useParams } from 'wouter';
@@ -8,6 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { Tabs } from '../../components/ui/Tabs';
 import { TextInput } from '../../components/ui/TextInput';
+import { api } from '../../data/dataLayer';
 import type { AssetClass } from '../../domain/types';
 import { formatClock } from '../../lib/format';
 import { DEFAULT_SORT, filterInstruments, nextSort, sortRows, type SortState } from './discoverModel';
@@ -15,7 +17,6 @@ import { DiscoverTable } from './DiscoverTable';
 import { instrumentCatalog } from './instrumentCatalog';
 import { SimulatedBadge } from './SimulatedBadge';
 import { usePolledRequest, type RequestView } from './usePolledRequest';
-import { useSnapshots, type Snapshots } from './useSnapshots';
 import './discover.css';
 
 const ASSET_CLASS: Readonly<Record<DiscoverTab, AssetClass>> = {
@@ -34,7 +35,14 @@ const TABS = (Object.keys(DISCOVER_TAB_LABELS) as DiscoverTab[]).map((value) => 
 }));
 const SIMULATED_PRICES = 'Prices come from a simulated feed. They are not real market data.';
 const SKELETON_ROWS = 10;
-const NO_SYMBOLS: readonly string[] = [];
+/** The server refreshes whole-market prices twice a minute, so asking more often brings nothing new. */
+const PRICES_REFRESH_MS = 30_000;
+
+type Prices = ReadonlyMap<string, QuoteSummary>;
+
+async function loadPrices(assetClass: AssetClass): Promise<Prices> {
+  return new Map((await api.getAllQuotes(assetClass)).map((quote) => [quote.symbol, quote]));
+}
 
 /** Browse every stock, ETF or coin with polled prices. The tab lives in the URL. */
 export function DiscoverPage() {
@@ -87,7 +95,7 @@ interface InstrumentBrowserProps {
   onSortChange: (sort: SortState) => void;
 }
 
-/** One tab's toolbar and table: the instrument list (loaded once) joined with polled snapshots. */
+/** One tab's toolbar and table: the instrument list (loaded once) joined with polled prices. */
 function InstrumentBrowser({ tab, query, onQueryChange, sort, onSortChange }: InstrumentBrowserProps) {
   const assetClass = ASSET_CLASS[tab];
   const instruments = usePolledRequest(assetClass, () => instrumentCatalog.load(assetClass), {
@@ -95,10 +103,12 @@ function InstrumentBrowser({ tab, query, onQueryChange, sort, onSortChange }: In
     peek: () => instrumentCatalog.peek(assetClass),
   });
   const list = instruments.view.status === 'ready' ? instruments.view.data : null;
-  const symbols = useMemo(() => list?.map((i) => i.symbol) ?? NO_SYMBOLS, [list]);
-  const snapshots = useSnapshots(symbols);
-  const prices = snapshots.view;
-  const quotes: Snapshots | null = prices.status === 'ready' ? prices.data : null;
+  const { view: prices, retry: retryPrices } = usePolledRequest(
+    `prices:${assetClass}`,
+    () => loadPrices(assetClass),
+    { refreshMs: PRICES_REFRESH_MS },
+  );
+  const quotes: Prices | null = prices.status === 'ready' ? prices.data : null;
 
   const rows = useMemo(() => {
     if (list === null) return [];
@@ -115,8 +125,8 @@ function InstrumentBrowser({ tab, query, onQueryChange, sort, onSortChange }: In
   if (list !== null) {
     count =
       trimmed !== ''
-        ? `${rows.length} of ${list.length} ${many}`
-        : `${list.length} ${list.length === 1 ? one : many}`;
+        ? `${rows.length.toLocaleString('en-US')} of ${list.length.toLocaleString('en-US')} ${many}`
+        : `${list.length.toLocaleString('en-US')} ${list.length === 1 ? one : many}`;
   }
 
   return (
@@ -141,10 +151,10 @@ function InstrumentBrowser({ tab, query, onQueryChange, sort, onSortChange }: In
         <AsOf view={prices} />
       </div>
       {prices.status === 'error' && list !== null && (
-        <Notice message={`Couldn't load prices. ${prices.message}`} onRetry={snapshots.retry} />
+        <Notice message={`Couldn't load prices. ${prices.message}`} onRetry={retryPrices} />
       )}
       {prices.status === 'ready' && prices.refreshError !== null && (
-        <Notice message={`Couldn't refresh prices. ${prices.refreshError}`} onRetry={snapshots.retry} />
+        <Notice message={`Couldn't refresh prices. ${prices.refreshError}`} onRetry={retryPrices} />
       )}
       <div className="discover-card__body">
         {instruments.view.status === 'loading' && <TableSkeleton />}
@@ -203,12 +213,11 @@ function InstrumentBrowser({ tab, query, onQueryChange, sort, onSortChange }: In
 }
 
 /** "Simulated · as of 14:05:09 ET" once the first prices arrive. */
-function AsOf({ view }: { view: RequestView<Snapshots> }) {
+function AsOf({ view }: { view: RequestView<Prices> }) {
   if (view.status !== 'ready' || view.receivedAt === null) return null;
   return (
     <span className="discover-toolbar__asof num">
-      <SimulatedBadge title={SIMULATED_PRICES} />{' '}
-      <span>as of {formatClock(view.receivedAt)} ET</span>
+      <SimulatedBadge title={SIMULATED_PRICES} /> <span>as of {formatClock(view.receivedAt)} ET</span>
     </span>
   );
 }

@@ -2,7 +2,6 @@ import { RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { version } from '../../../package.json';
 import { desktopBridge } from '../../app/desktopBridge';
-import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -13,12 +12,14 @@ import { Switch } from '../../components/ui/Switch';
 import { useTheme, type ThemePreference } from '../../components/ui/theme';
 import { showToast } from '../../components/ui/toastStore';
 import { useConnection } from '../../data/connectionStore';
+import { SIMULATED } from '../../data/dataSource';
 import { CHART_RANGES, type ChartRange } from '../../domain/types';
 import { useNotificationStore } from '../notifications/notificationStore';
 import { describeConnection } from '../shell/connectionStatus';
 import { resetDemoAndReload } from '../shell/resetDemo';
 import { useFeedStatus } from '../shell/useFeedStatus';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
+import { isIexOnly } from '../details/instrumentInfo';
 import { isChartRange, type Settings } from './settingsRules';
 import { useSettingsStore } from './settingsStore';
 import './settings.css';
@@ -53,7 +54,7 @@ const updateSettings = (patch: Partial<Settings>) => {
   useSettingsStore.getState().update(patch);
 };
 
-/** App preferences in cards: appearance, market data, notifications, charts, demo data and about. */
+/** App preferences in cards: appearance, market data, notifications, charts, stored data and about. */
 export function SettingsPage() {
   return (
     <div className="page settings-page">
@@ -211,25 +212,31 @@ function MarketDataSection() {
             />
           </span>
         </div>
-        <p className="settings-source__text">
-          This prototype generates prices on your device to show how Aperture behaves. They are not real
-          market data.
-        </p>
-      </div>
-      <div className="settings-source">
-        <div className="settings-source__heading">
-          <p className="settings-source__name">Planned source</p>
-          <p className="settings-source__value">Alpaca — IEX (free)</p>
-          <Badge tone="accent" size="sm">
-            Planned
-          </Badge>
-        </div>
-        <ul className="settings-source__list">
-          <li>Real-time trades and quotes, from the IEX exchange only rather than every US exchange.</li>
-          <li>Volume counts IEX trades only, so it reads far lower than total market volume.</li>
-          <li>No fundamentals such as earnings, ratios or company financials.</li>
-          <li>API keys are configured in the backend later, not in this app.</li>
-        </ul>
+        {connection.error !== null && <p className="settings-source__text">{connection.error}</p>}
+        {connection.simulated ? (
+          <p className="settings-source__text">
+            This demo generates prices on your device to show how Aperture behaves. They are not real market
+            data.
+          </p>
+        ) : (
+          <ul className="settings-source__list">
+            {isIexOnly(connection.feedName) && (
+              <>
+                <li>
+                  Stock and ETF prices come from the IEX exchange only, so they can differ slightly from other
+                  exchanges.
+                </li>
+                <li>Volume counts IEX trades only, so it reads far lower than total market volume.</li>
+              </>
+            )}
+            <li>
+              Your watchlist, the open stock page and your alerts update live. Other prices refresh every few
+              seconds to a minute.
+            </li>
+            <li>No fundamentals such as earnings, ratios or company financials.</li>
+            <li>The Aperture server connects to the feed and holds the API keys, not this app.</li>
+          </ul>
+        )}
       </div>
     </SettingsCard>
   );
@@ -282,16 +289,17 @@ function DataSection() {
   // ** A ref, not state, so a second confirm in the same frame can't start another reset.
   const resetInFlight = useRef(false);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
+  const defaultsButtonRef = useRef<HTMLButtonElement>(null);
   const focusAfterClear = useRef(false);
   const resetHintId = useId();
   const clearHintId = useId();
   const defaultsHintId = useId();
 
-  // ** Clearing disables the button that opened the confirmation, so focus moves to the row above.
+  // ** Clearing disables the button that opened the confirmation, so focus moves to a row that stays.
   useEffect(() => {
     if (focusAfterClear.current && notificationCount === 0) {
       focusAfterClear.current = false;
-      resetButtonRef.current?.focus();
+      (resetButtonRef.current ?? defaultsButtonRef.current)?.focus();
     }
   }, [notificationCount]);
 
@@ -320,23 +328,25 @@ function DataSection() {
 
   return (
     <SettingsCard title="Data">
-      <SettingRow
-        label="Demo data"
-        hintId={resetHintId}
-        hint="Restores the seeded watchlist and alerts. Settings and notifications are kept."
-      >
-        <Button
-          ref={resetButtonRef}
-          icon={<RotateCcw />}
-          aria-haspopup="dialog"
-          aria-describedby={resetHintId}
-          onClick={() => {
-            setConfirming('reset');
-          }}
+      {SIMULATED && (
+        <SettingRow
+          label="Demo data"
+          hintId={resetHintId}
+          hint="Restores the seeded watchlist and alerts. Settings and notifications are kept."
         >
-          Reset demo data…
-        </Button>
-      </SettingRow>
+          <Button
+            ref={resetButtonRef}
+            icon={<RotateCcw />}
+            aria-haspopup="dialog"
+            aria-describedby={resetHintId}
+            onClick={() => {
+              setConfirming('reset');
+            }}
+          >
+            Reset demo data…
+          </Button>
+        </SettingRow>
+      )}
       <SettingRow
         label="Notifications"
         hintId={clearHintId}
@@ -364,6 +374,7 @@ function DataSection() {
         hint="Puts the theme, notification and chart settings back to their defaults."
       >
         <Button
+          ref={defaultsButtonRef}
           aria-describedby={defaultsHintId}
           onClick={() => {
             useSettingsStore.getState().reset();
@@ -417,7 +428,7 @@ function AboutSection() {
         </div>
         <div>
           <dt>Build</dt>
-          <dd>Interactive prototype with simulated market data</dd>
+          <dd>{SIMULATED ? 'Demo with simulated market data' : 'Connected to the Aperture server'}</dd>
         </div>
       </dl>
       <p className="settings-about__note">

@@ -3,7 +3,8 @@ import type { AlertEvent, ConnectionInfo, PriceAlert, Quote } from '../domain/ty
 export type Unsubscribe = () => void;
 
 /**
- * Mirrors the future WebSocket client. The prototype implements it in `mock/mockRealtime.ts`.
+ * The app's realtime connection. `live/realtimeClient.ts` connects to the server's WebSocket, and
+ * `mock/mockRealtime.ts` simulates it for the demo and tests.
  *
  * Contract:
  * - One connection for the whole app. Components never open their own.
@@ -20,6 +21,8 @@ export interface RealtimeClient {
   connect(): void;
   disconnect(): void;
   setSubscriptions(symbols: readonly string[]): void;
+  /** The symbol whose page is open, or null. The server streams it ahead of symbols that only have alerts. */
+  setFocus(symbol: string | null): void;
   getConnection(): ConnectionInfo;
   onConnection(listener: (info: ConnectionInfo) => void): Unsubscribe;
   onQuotes(listener: (quotes: readonly Quote[]) => void): Unsubscribe;

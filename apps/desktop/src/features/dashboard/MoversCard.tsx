@@ -6,11 +6,11 @@ import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SegmentedControl, type SegmentedOption } from '../../components/ui/SegmentedControl';
 import { api } from '../../data/dataLayer';
-import type { Instrument, MarketMovers, Quote } from '../../domain/types';
+import type { MarketMovers, Quote } from '../../domain/types';
 import { changeDirection, formatPercent, formatPrice, formatVolume } from '../../lib/format';
-import { useInstrumentDirectory } from '../discover/instrumentCatalog';
 import { SimulatedBadge } from '../discover/SimulatedBadge';
 import { usePolledRequest } from '../discover/usePolledRequest';
+import { useInstrumentName } from '../market/instrumentStore';
 import { CardError, DashboardCard, Freshness, SkeletonRows } from './DashboardCard';
 
 type MoverKind = 'gainers' | 'losers' | 'mostActive';
@@ -34,7 +34,6 @@ export function MoversCard() {
   const { view, retry } = usePolledRequest<MarketMovers>('movers', () => api.getMovers(MOVERS_LIMIT), {
     refreshMs: MOVERS_REFRESH_MS,
   });
-  const directory = useInstrumentDirectory();
 
   let body;
   if (view.status === 'loading') {
@@ -50,7 +49,7 @@ export function MoversCard() {
         <ul className="dash-list">
           {quotes.map((quote) => (
             <li key={quote.symbol}>
-              <MoverRow quote={quote} kind={kind} instrument={directory.get(quote.symbol)} />
+              <MoverRow quote={quote} kind={kind} />
             </li>
           ))}
         </ul>
@@ -80,22 +79,15 @@ export function MoversCard() {
   );
 }
 
-function MoverRow({
-  quote,
-  kind,
-  instrument,
-}: {
-  quote: Quote;
-  kind: MoverKind;
-  instrument: Instrument | undefined;
-}) {
+function MoverRow({ quote, kind }: { quote: Quote; kind: MoverKind }) {
+  const name = useInstrumentName(quote.symbol);
   const direction = changeDirection(quote.change);
   const tone = direction > 0 ? 'gain' : direction < 0 ? 'loss' : 'muted';
   return (
     <Link href={paths.symbol(quote.symbol)} className="dash-row dash-row--mover">
       <span className="dash-row__label">
         <span className="dash-row__symbol">{quote.symbol}</span>{' '}
-        <span className="dash-row__name">{instrument?.name}</span>
+        <span className="dash-row__name">{name}</span>
       </span>{' '}
       <span className="dash-row__value num">
         {kind === 'mostActive' ? (

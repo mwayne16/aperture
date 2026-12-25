@@ -27,7 +27,9 @@ function watchlist(symbols: string[]): Watchlist {
 function seedWatchlist(patch: Partial<WatchlistState> = {}) {
   const currentSymbols = () => useWatchlistStore.getState().watchlist?.symbols ?? [];
   const updateSymbols = (symbols: readonly string[]) => {
-    useWatchlistStore.setState((s) => ({ watchlist: s.watchlist && { ...s.watchlist, symbols: [...symbols] } }));
+    useWatchlistStore.setState((s) => ({
+      watchlist: s.watchlist && { ...s.watchlist, symbols: [...symbols] },
+    }));
   };
   const actions = {
     load: vi.fn(() => Promise.resolve()),
@@ -216,8 +218,8 @@ describe('WatchlistPage header and summary', () => {
       quote('AAPL', { change: 1.5, changePct: 1.5 }),
       quote('MSFT', { change: -2, changePct: -2 }),
       quote('NVDA', { change: 0.5, changePct: 0.5 }),
-      // A stale quote describes a market that has moved on, so it is left out.
-      quote('TSLA', { change: 9, changePct: 9, status: 'stale' }),
+      // A symbol without data has nothing to count.
+      quote('TSLA', { change: 9, changePct: 9, status: 'unavailable' }),
     );
     expect(summary()).toHaveTextContent('2 up');
     expect(summary()).toHaveTextContent('1 down');
@@ -247,7 +249,9 @@ describe('WatchlistPage rows', () => {
   it('renders one row per symbol in watchlist order', () => {
     seedWatchlist();
     renderPage();
-    const rows = within(screen.getByRole('grid', { name: 'Quotes in your watchlist' })).getAllByRole('row').slice(1);
+    const rows = within(screen.getByRole('grid', { name: 'Quotes in your watchlist' }))
+      .getAllByRole('row')
+      .slice(1);
     expect(rows.map((r) => r.dataset.symbol)).toEqual(['AAPL', 'MSFT', 'NVDA']);
   });
 
@@ -255,7 +259,14 @@ describe('WatchlistPage rows', () => {
     seedWatchlist();
     renderPage();
     pushQuotes(
-      quote('AAPL', { last: 1234.5, change: 1.5, changePct: 0.1217, volume: 4_560_000, low: 1220, high: 1240 }),
+      quote('AAPL', {
+        last: 1234.5,
+        change: 1.5,
+        changePct: 0.1217,
+        volume: 4_560_000,
+        low: 1220,
+        high: 1240,
+      }),
       quote('MSFT', { last: 0.5, change: -2, changePct: -0.4, low: null }),
       quote('NVDA', { last: 235.12, change: 0.76, changePct: 0.3243 }),
     );
@@ -295,7 +306,10 @@ describe('WatchlistPage rows', () => {
   it('greys stale and unavailable quotes instead of coloring them', () => {
     seedWatchlist();
     renderPage();
-    pushQuotes(quote('AAPL', { status: 'stale' }), quote('MSFT', { status: 'unavailable', last: null, change: null }));
+    pushQuotes(
+      quote('AAPL', { status: 'stale' }),
+      quote('MSFT', { status: 'unavailable', last: null, change: null }),
+    );
     expect(row('AAPL')).toHaveClass('is-dimmed');
     expect(cells('AAPL').change).not.toHaveClass('is-gain');
     expect(cells('AAPL').status).toHaveTextContent('Stale');

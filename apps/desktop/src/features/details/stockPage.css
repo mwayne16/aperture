@@ -363,6 +363,10 @@
   line-height: var(--lh-normal);
 }
 
+.news-item__headline a {
+  color: inherit;
+}
+
 .news-item__summary {
   display: -webkit-box;
   margin-top: 2px;

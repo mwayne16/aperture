@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { useConnectionStore } from '../../data/connectionStore';
 import { api } from '../../data/dataLayer';
 import { normalizeSymbol } from '@aperture/shared/symbols';
 import type { Instrument } from '../../domain/types';
 
 /**
  * Instrument details (company name, exchange) by symbol, so table rows can label symbols.
- * Each symbol is fetched once; a failed fetch is forgotten so the next row that needs it retries.
+ * Each symbol is fetched once; a failed fetch is forgotten, so the next row that needs it retries, as do
+ * the rows on screen once the server is connected again.
  */
 
 type InstrumentEntry =
@@ -53,11 +55,18 @@ export function rememberInstruments(instruments: readonly Instrument[]): void {
   });
 }
 
+/** The company, fund or coin name of `symbol`, or undefined until it is known. */
+export function useInstrumentName(symbol: string): string | undefined {
+  const entry = useInstrument(symbol);
+  return entry?.status === 'ready' ? entry.instrument?.name : undefined;
+}
+
 /** The instrument for `symbol`, loading it on first use. Undefined until a request starts. */
 export function useInstrument(symbol: string): InstrumentEntry | undefined {
   const key = normalizeSymbol(symbol);
+  const connected = useConnectionStore((s) => s.connection.state === 'connected');
   useEffect(() => {
     ensureInstrument(key);
-  }, [key]);
+  }, [key, connected]);
   return useInstrumentStore((state) => state.entries[key]);
 }

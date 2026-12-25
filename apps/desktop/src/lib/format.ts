@@ -21,7 +21,7 @@ function fixed(decimals: number): Intl.NumberFormat {
 }
 
 const FIXED_2 = fixed(2);
-const FIXED_4 = fixed(4);
+const FIXED_PRICE = { 2: FIXED_2, 4: fixed(4), 6: fixed(6), 8: fixed(8) };
 const INTEGER_PLAIN = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0, useGrouping: false });
 const SIG_3 = new Intl.NumberFormat(LOCALE, { minimumSignificantDigits: 3, maximumSignificantDigits: 3 });
 const SIG_3_PLAIN = new Intl.NumberFormat(LOCALE, {
@@ -43,15 +43,15 @@ function signed(value: number, magnitude: string, plus: boolean): string {
 }
 
 /**
- * Decimals a price prints with: 4 when it is below 1 after rounding to 4 decimals, else 2.
- * So 0.5 prints with 4, while 0.99995 ("1.00") and 0 or 0.00001 ("0.00") print with 2.
+ * Decimals a price prints with. Small prices get more, so a coin worth 0.000002 doesn't read as zero:
+ * 4 below 1, 6 below 0.01 and 8 below 0.0001. A price that rounds to 1 or to zero prints with 2.
  */
-function priceDecimals(abs: number): 2 | 4 {
-  if (abs < 1) {
-    const four = FIXED_4.format(abs);
-    if (four !== '1.0000' && !isZeroDisplay(four)) return 4;
-  }
-  return 2;
+export function priceDecimals(price: number): 2 | 4 | 6 | 8 {
+  const abs = Math.abs(price);
+  if (abs >= 1 || FIXED_PRICE[4].format(abs) === '1.0000') return 2;
+  if (abs >= 0.01) return 4;
+  if (abs >= 0.0001) return 6;
+  return isZeroDisplay(FIXED_PRICE[8].format(abs)) ? 2 : 8;
 }
 
 /**
@@ -59,12 +59,11 @@ function priceDecimals(abs: number): 2 | 4 {
  * decimals. A reference lets a small difference print like the price it belongs to.
  */
 function priceMagnitude(abs: number, reference: number | null | undefined): string {
-  const decimals = priceDecimals(isFiniteNumber(reference) ? Math.abs(reference) : abs);
-  return (decimals === 4 ? FIXED_4 : FIXED_2).format(abs);
+  return FIXED_PRICE[priceDecimals(isFiniteNumber(reference) ? reference : abs)].format(abs);
 }
 
 /**
- * 2 decimals; 4 decimals when |value| < 1. Thousands separators. e.g. 1234.5 -> "1,234.50".
+ * 2 decimals, and more below 1 (see `priceDecimals`). Thousands separators. e.g. 1234.5 -> "1,234.50".
  * With a finite `reference` price the decimals follow the reference instead, so a spread of 0.08 on
  * a $235 stock reads "0.08" rather than "0.0800".
  */
