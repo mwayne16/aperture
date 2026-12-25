@@ -220,8 +220,8 @@ describe('GET /market-data/status', () => {
   it("reports the live service's connections and feed once configured", async () => {
     const provider = new FakeProvider();
     const server = start(provider);
-    await server.ready();
-    // The stream opens once alerts have loaded, just after the server is ready.
+    await server.listen({ host: '127.0.0.1', port: 0 });
+    // The stream opens once alerts have loaded, just after the server starts listening.
     await vi.waitFor(() => {
       expect(provider.stream).not.toBeNull();
     });

@@ -54,6 +54,17 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (error instanceof ApiHttpError) {
       return reply.code(error.status).send(body(error.code, error.message, error.details));
     }
+    if (error.code === 'FST_ERR_HANDLER_TIMEOUT') {
+      request.log.warn({ method: request.method, url: request.url }, 'Request took too long');
+      return reply
+        .code(API_ERROR_STATUS.UNAVAILABLE)
+        .send(
+          body(
+            'UNAVAILABLE',
+            'The server took too long to answer. PostgreSQL or the market data provider may not be responding.',
+          ),
+        );
+    }
     // Fastify's own client errors (malformed JSON, oversized or unsupported bodies) explain themselves safely.
     if (error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500) {
       return reply.code(error.statusCode).send(body('VALIDATION_ERROR', error.message));

@@ -16,14 +16,14 @@ let trades: LiveTrade[];
 let quotes: LiveQuote[];
 let confirmed: { channel: StreamChannel; symbols: string[] }[];
 
-function open(maxAttempts = 2): MarketStream {
+function open(maxAttempts = 2, keepAlive: { pingMs?: number; pongMs?: number } = {}): MarketStream {
   const provider = createAlpacaProvider({
     keyId: KEY_ID,
     secret: SECRET,
     feed: 'iex',
     fetchApi: mockFetch([]),
     streamUrls: { stocks: stocks.url, crypto: crypto.url },
-    streamReconnect: { maxAttempts, initialMs: 10, maxMs: 20 },
+    streamReconnect: { maxAttempts, initialMs: 10, maxMs: 20, ...keepAlive },
   });
   stream = provider.openStream({
     onTrade: (trade) => trades.push(trade),
@@ -151,6 +151,23 @@ describe('Alpaca stream: failures', () => {
       trades: ['AAPL', 'MSFT'],
       quotes: ['AAPL', 'MSFT'],
     });
+  });
+
+  it('replaces a connection that stays open but stops answering', async () => {
+    open(2, { pingMs: 100, pongMs: 50 }).setSymbols({ stocks: ['AAPL'], crypto: [] });
+    await vi.waitFor(() => {
+      expect(confirmed).toHaveLength(1);
+    });
+    stocks.goSilent();
+    await vi.waitFor(
+      () => {
+        expect(stocks.connections).toBe(2);
+        expect(confirmed).toHaveLength(2);
+      },
+      { timeout: 5_000 },
+    );
+    expect(states('stocks')).toContain('reconnecting');
+    expect(lastStatus('stocks')?.state).toBe('connected');
   });
 
   it('stops for good when Alpaca rejects the keys', async () => {

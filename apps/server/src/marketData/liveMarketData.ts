@@ -115,7 +115,8 @@ export class LiveMarketData {
         this.publishStatus();
       },
     });
-    this.pollTimer = setInterval(() => void this.poll(), POLL_INTERVAL_MS);
+    // ** Every round reads the demand again, so symbols missed while the database was down are picked up.
+    this.pollTimer = setInterval(() => void this.refresh(), POLL_INTERVAL_MS);
     await this.refresh();
   }
 
@@ -209,14 +210,13 @@ export class LiveMarketData {
         this.stream?.setSymbols(this.plan.streamed);
         // ** New symbols need a baseline (previous close, day range) before they can be served.
         await this.poll();
-        this.publishStatus();
       } catch {
         this.options.log.warn('Could not load the symbols that need prices; keeping the current ones');
       }
     } while (handled !== this.refreshRequests && !this.stopped);
   }
 
-  /** Runs a poll round, or schedules one more if a round is already running. */
+  /** Runs a poll round, or schedules one more if a round is already running, then reports the status once. */
   private poll(): Promise<void> {
     this.pollRequests += 1;
     if (this.polling !== null) return this.polling;
@@ -226,6 +226,7 @@ export class LiveMarketData {
         handled = this.pollRequests;
         await this.pollOnce();
       } while (handled !== this.pollRequests && !this.stopped);
+      if (!this.stopped) this.publishStatus();
     })().finally(() => {
       this.polling = null;
     });
@@ -268,7 +269,6 @@ export class LiveMarketData {
       // ** Nothing new arrived, but listeners must learn when the last prices turn stale.
       for (const symbol of due) this.publishChange(symbol);
     }
-    this.publishStatus();
   }
 
   private statusChanged(status: StreamStatus): void {

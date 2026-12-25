@@ -19,12 +19,19 @@ import { RealtimeHub } from './realtime/realtimeHub.js';
 import { registerRealtimeRoutes } from './realtime/realtimeRoutes.js';
 import { NewsService } from './news/newsService.js';
 import type { NewsSource } from './news/newsSource.js';
+import { lastKnownSymbols } from './resilience/lastKnown.js';
+import { withTimeout } from './resilience/withTimeout.js';
 import { registerWatchlistRoutes } from './watchlist/watchlistRoutes.js';
 import { WatchlistService } from './watchlist/watchlistService.js';
 
 const VERSION = (
   JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
 ).version;
+
+/** Shorter than the app's own limit, so it hears why a request failed instead of giving up first. */
+const REQUEST_TIMEOUT_MS = 18_000;
+/** A health check must answer even when the database is frozen. */
+const HEALTH_TIMEOUT_MS = 2_000;
 
 /** Log paths that may carry credentials. Pino replaces their values before anything is written. */
 const REDACTED_PATHS = [
@@ -56,12 +63,14 @@ interface BuildOptions {
   logger?: boolean;
   /** Where log lines go instead of stdout, so tests can inspect what gets logged. */
   logStream?: { write(line: string): void };
+  /** Shortens the time a request may take, for tests. */
+  requestTimeoutMs?: number;
 }
 
 async function databaseReachable(dataSource: DataSource): Promise<boolean> {
   if (!dataSource.isInitialized) return false;
   try {
-    await dataSource.query('SELECT 1');
+    await withTimeout(dataSource.query('SELECT 1'), HEALTH_TIMEOUT_MS);
     return true;
   } catch {
     return false;
@@ -71,7 +80,7 @@ async function databaseReachable(dataSource: DataSource): Promise<boolean> {
 /** Creates the HTTP server with its error handling and routes, without starting it. */
 export function buildApp(
   { config, dataSource, marketData, news = null, newsCache = new MemoryNewsCache(), redis }: AppDependencies,
-  { logger = true, logStream }: BuildOptions = {},
+  { logger = true, logStream, requestTimeoutMs = REQUEST_TIMEOUT_MS }: BuildOptions = {},
 ): FastifyInstance {
   const app = Fastify({
     logger: logger
@@ -81,6 +90,7 @@ export function buildApp(
           ...(logStream && { stream: logStream }),
         }
       : false,
+    handlerTimeout: requestTimeoutMs,
   });
   registerErrorHandling(app);
   registerOriginPolicy(app);
@@ -112,15 +122,28 @@ export function buildApp(
     void live?.refresh();
     void monitor?.reload();
   });
+  const watchedSymbols = lastKnownSymbols(
+    'the watchlist',
+    async () => (await watchlist.get()).symbols,
+    app.log,
+  );
+  const alertSymbols = lastKnownSymbols(
+    'the alerts',
+    async () => (await alerts.list()).filter((alert) => alert.enabled).map((alert) => alert.symbol),
+    app.log,
+  );
   if (marketData) {
     const started = new LiveMarketData(marketData, {
       log: app.log,
-      demand: async () => ({
-        focus: hub?.focusSymbols() ?? [],
-        alerts: (await alerts.list()).filter((alert) => alert.enabled).map((alert) => alert.symbol),
-        viewed: hub?.subscribedSymbols() ?? [],
-        watchlist: (await watchlist.get()).symbols,
-      }),
+      demand: async () => {
+        const [watched, alerted] = await Promise.all([watchedSymbols(), alertSymbols()]);
+        return {
+          watchlist: watched,
+          alerts: alerted,
+          focus: hub?.focusSymbols() ?? [],
+          viewed: hub?.subscribedSymbols() ?? [],
+        };
+      },
     });
     const watcher = new AlertMonitor(dataSource, app.log);
     started.onPrice(({ symbol, price }) => {
@@ -128,15 +151,16 @@ export function buildApp(
     });
     live = started;
     monitor = watcher;
-    // ** Started without waiting, so the server listens even while the provider is slow to answer. Alerts
-    // load first, so each symbol's first price is checked against them.
-    app.addHook('onReady', (done) => {
+    // ** Started once the server has its port, so a second copy started by mistake never uses the provider's
+    // only connection. Alerts load first, so each symbol's first price is checked against them.
+    app.addHook('onListen', (done) => {
       void watcher.reload().then(() => started.start());
       done();
     });
     // ** Saves in progress finish before the caller closes the database.
     app.addHook('onClose', async () => {
       started.stop();
+      watcher.stop();
       await watcher.settled();
     });
   }
@@ -145,13 +169,13 @@ export function buildApp(
   const newsService = new NewsService({
     source: news,
     cache: newsCache,
-    watchlist: async () => (await watchlist.get()).symbols,
+    watchlist: watchedSymbols,
     marketInputs: (symbols) => loadMarketInputs(marketDataService, symbols),
     log: app.log,
   });
   if (news) {
-    // ** Like the live prices: refreshing starts without holding up listen and stops with the app.
-    app.addHook('onReady', (done) => {
+    // ** Like the live prices: refreshing starts once the server listens and stops with the app.
+    app.addHook('onListen', (done) => {
       newsService.start();
       done();
     });

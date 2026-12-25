@@ -66,6 +66,11 @@ export class FakeAlpacaStream {
     for (const socket of this.sockets) socket.terminate();
   }
 
+  /** Stops answering on every open connection without closing it, as after a sleep or a lost network. */
+  goSilent(): void {
+    for (const socket of this.sockets) socket.pause();
+  }
+
   async stop(): Promise<void> {
     this.dropConnections();
     await new Promise<void>((resolve) => {

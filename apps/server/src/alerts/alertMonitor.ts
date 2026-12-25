@@ -10,6 +10,8 @@ import { toAlertEvent, toPriceAlert } from './alertMappers.js';
 
 /** Trigger history rows kept; older ones are deleted as new ones arrive. */
 export const MAX_STORED_EVENTS = 1_000;
+/** A failed load of the alerts is tried again after this long. */
+export const RELOAD_RETRY_MS = 15_000;
 
 interface Watched {
   alert: AlertEntity;
@@ -37,6 +39,9 @@ export class AlertMonitor {
   private reloading: Promise<void> | null = null;
   private reloadRequests = 0;
   private saveFailure: string | null = null;
+  private loadFailure: string | null = null;
+  private retry: ReturnType<typeof setTimeout> | null = null;
+  private stopped = false;
 
   constructor(
     dataSource: DataSource,
@@ -62,7 +67,8 @@ export class AlertMonitor {
 
   /**
    * Reloads the enabled alerts from the database. Calls made while a reload runs are folded into one more
-   * run. Never rejects: on failure the current alerts stay in use.
+   * run. Never rejects: on failure the current alerts stay in use and the load is tried again shortly, so an
+   * outage right after a change can't leave an alert unwatched.
    */
   reload(): Promise<void> {
     this.reloadRequests += 1;
@@ -75,17 +81,27 @@ export class AlertMonitor {
           const alerts = await this.dataSource.manager.find(AlertEntity, { where: { enabled: true } });
           this.replaceAll(alerts);
           this.loaded = true;
+          if (this.loadFailure !== null) this.log.info('Loading alerts works again');
+          this.loadFailure = null;
         } catch (error) {
-          this.log.warn(
-            { reason: describeDatabaseError(error) },
-            'Could not load alerts; keeping the current ones',
-          );
+          const reason = describeDatabaseError(error);
+          if (reason !== this.loadFailure)
+            this.log.warn({ reason }, 'Could not load alerts; keeping the current ones and trying again');
+          this.loadFailure = reason;
+          this.retryLater();
         }
       } while (handled !== this.reloadRequests);
     })().finally(() => {
       this.reloading = null;
     });
     return this.reloading;
+  }
+
+  /** Stops retrying failed loads. Saves in progress still finish. */
+  stop(): void {
+    this.stopped = true;
+    if (this.retry !== null) clearTimeout(this.retry);
+    this.retry = null;
   }
 
   /** Evaluates the symbol's enabled alerts against a new trade price. Saving happens in the background. */
@@ -108,6 +124,14 @@ export class AlertMonitor {
     ) {
       await new Promise((resolve) => setImmediate(resolve));
     }
+  }
+
+  private retryLater(): void {
+    if (this.stopped || this.retry !== null) return;
+    this.retry = setTimeout(() => {
+      this.retry = null;
+      void this.reload();
+    }, RELOAD_RETRY_MS);
   }
 
   private check(entry: Watched, price: number): void {
