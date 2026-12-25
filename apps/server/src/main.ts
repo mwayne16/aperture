@@ -6,9 +6,14 @@ import { ConfigError, describeConfig, loadConfig } from './config/loadConfig.js'
 import { createDataSource } from './db/dataSource.js';
 import { closeDatabase, openDatabase } from './db/database.js';
 import { describeDatabaseError } from './db/errors.js';
+import { describeListenError } from './http/listenErrors.js';
 import { createMarketDataSources } from './marketData/createProvider.js';
 import { RedisNewsCache } from './news/redisNewsCache.js';
 import { RedisConnection } from './redis/redisConnection.js';
+import { closeInOrder } from './resilience/closeInOrder.js';
+
+/** Within the time Windows gives a closed console window, and Docker a stopped container. */
+const SHUTDOWN_LIMIT_MS = 8_000;
 
 function readConfig(): AppConfig {
   try {
@@ -32,13 +37,26 @@ const app = buildApp({ config, dataSource, marketData, news, newsCache: new Redi
 // ** Redis only holds caches, so it connects in the background and startup never waits for it.
 redis.start(app.log);
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+/** Finishes requests, closes every connection and exits. */
+async function shutDown(): Promise<never> {
+  const steps = [
+    () => app.close(),
+    () => closeDatabase(dataSource),
+    () => {
+      redis.close();
+    },
+  ];
+  const clean = await closeInOrder(steps, { limitMs: SHUTDOWN_LIMIT_MS, log: app.log });
+  process.exit(clean ? 0 : 1);
+}
+
+// ** SIGHUP is a closed terminal window. Each signal is handled once, so a second Ctrl+C stops at once.
+let stopping = false;
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
   process.once(signal, () => {
-    void app
-      .close()
-      .then(() => closeDatabase(dataSource))
-      .then(() => redis.close())
-      .then(() => process.exit(0));
+    if (stopping) return;
+    stopping = true;
+    void shutDown();
   });
 }
 
@@ -52,7 +70,12 @@ try {
   process.exit(1);
 }
 
-await app.listen({ host: config.serverHost, port: config.serverPort });
+try {
+  await app.listen({ host: config.serverHost, port: config.serverPort });
+} catch (error) {
+  app.log.fatal(describeListenError(error, config.serverHost, config.serverPort));
+  process.exit(1);
+}
 app.log.info(describeConfig(config));
 if (marketData === null) {
   app.log.warn(

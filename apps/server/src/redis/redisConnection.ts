@@ -73,11 +73,12 @@ export class RedisConnection {
     await this.client.set(key, value, { expiration: { type: 'PX', value: ttlMs } });
   }
 
-  async close(): Promise<void> {
+  /** Drops the connection at once. A graceful close would wait forever for a frozen Redis to answer. */
+  close(): void {
     this.stopped = true;
     if (this.recovery !== null) clearTimeout(this.recovery);
     this.recovery = null;
-    if (this.client.isOpen) await this.client.close().catch(() => undefined);
+    if (this.client.isOpen) this.client.destroy();
   }
 
   private connect(): void {
