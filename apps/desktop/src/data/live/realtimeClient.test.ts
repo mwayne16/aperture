@@ -202,6 +202,17 @@ describe('messages', () => {
     expect(triggers).toEqual([event]);
   });
 
+  it('passes on what the user saved in any window', () => {
+    const received: unknown[] = [];
+    client.onWatchlist((watchlist) => received.push(watchlist));
+    client.onAlertDeleted((id) => received.push(id));
+    const socket = connect();
+    const watchlist = { symbols: ['AAPL'], updatedAt: '2026-12-24T15:00:00.000Z' };
+    socket.receive({ type: 'watchlist', watchlist });
+    socket.receive({ type: 'alertDeleted', id: 'a1' });
+    expect(received).toEqual([watchlist, 'a1']);
+  });
+
   it('survives a broken message and a failing listener', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

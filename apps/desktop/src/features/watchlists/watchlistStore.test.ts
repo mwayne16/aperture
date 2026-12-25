@@ -92,6 +92,70 @@ describe('load', () => {
   });
 });
 
+describe('applyServerUpdate', () => {
+  /** A list saved `ms` after the one shown. */
+  const saved = (list: string[], ms: number) => ({
+    symbols: list,
+    updatedAt: new Date(Date.parse(state().watchlist?.updatedAt ?? '') + ms).toISOString(),
+  });
+
+  it('shows a list saved in another window, but never an older one', async () => {
+    await loaded();
+    state().applyServerUpdate(saved(['JPM'], 1_000));
+    expect(symbols()).toEqual(['JPM']);
+    state().applyServerUpdate(saved(['OLD'], -1));
+    expect(symbols()).toEqual(['JPM']);
+  });
+
+  it("waits for this window's own change, and still shows when that change fails", async () => {
+    await loaded();
+    const [first = '', ...rest] = SEED;
+    let fail: () => void = () => undefined;
+    vi.spyOn(api, 'removeSymbol').mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = () => {
+            reject(new ApiError('INTERNAL', 'Something went wrong on the server.', 500));
+          };
+        }),
+    );
+    const removal = state().removeSymbol(first);
+    state().applyServerUpdate(saved([...SEED, 'JPM'], 1_000));
+    expect(symbols()).toEqual(rest);
+    fail();
+    await removal;
+    expect(symbols()).toEqual([...SEED, 'JPM']);
+  });
+
+  it('reads the list again when it changes during a load', async () => {
+    const getWatchlist = vi
+      .spyOn(api, 'getWatchlist')
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    void state().load();
+    await vi.waitFor(() => {
+      expect(getWatchlist).toHaveBeenCalledOnce();
+    });
+    state().applyServerUpdate({ symbols: ['JPM'], updatedAt: new Date().toISOString() });
+    await vi.waitFor(() => {
+      expect(state().status).toBe('ready');
+    });
+    expect(getWatchlist).toHaveBeenCalledTimes(2);
+    expect(symbols()).toEqual(SEED);
+  });
+});
+
+it('does not bring back a symbol that is being removed when a reload answers first', async () => {
+  await loaded();
+  const [first = '', ...rest] = SEED;
+  const gates = hold('removeSymbol');
+  const removal = state().removeSymbol(first);
+  await state().load({ quiet: true });
+  expect(symbols()).toEqual(rest);
+  gates[0]?.();
+  await removal;
+  expect(symbols()).toEqual(rest);
+});
+
 it('shows a change the server saved without managing to answer', async () => {
   await loaded();
   const [first = ''] = SEED;

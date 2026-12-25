@@ -1,5 +1,6 @@
 import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import type { Quote } from '@aperture/shared/marketData';
+import type { Watchlist } from '@aperture/shared/watchlist';
 
 /** State of the app's realtime connection to the server. */
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -27,7 +28,7 @@ export type Unsubscribe = () => void;
  * `mock/mockRealtime.ts` simulates it for the demo and tests.
  *
  * Contract:
- * - One connection for the whole app. Components never open their own.
+ * - One connection per window. Components never open their own.
  * - `setSubscriptions` replaces the desired symbol set. Duplicates are ignored, and only the
  *   difference is sent upstream.
  * - Quote updates arrive in batches with at most one quote per symbol (coalesced). Each quote is a
@@ -36,6 +37,8 @@ export type Unsubscribe = () => void;
  *   subscribed symbols, so state recovers without relying on missed events.
  * - Alerts are evaluated on the backend side. `onAlert` delivers each trigger once per event id.
  *   `onAlertUpdated` delivers the alert's new persisted state (armed, lastTriggeredAt, etc.).
+ * - `onAlertUpdated`, `onAlertDeleted` and `onWatchlist` also deliver what the user saves in any window,
+ *   including this one.
  */
 export interface RealtimeClient {
   connect(): void;
@@ -48,4 +51,6 @@ export interface RealtimeClient {
   onQuotes(listener: (quotes: readonly Quote[]) => void): Unsubscribe;
   onAlert(listener: (event: AlertEvent) => void): Unsubscribe;
   onAlertUpdated(listener: (alert: PriceAlert) => void): Unsubscribe;
+  onAlertDeleted(listener: (id: string) => void): Unsubscribe;
+  onWatchlist(listener: (watchlist: Watchlist) => void): Unsubscribe;
 }

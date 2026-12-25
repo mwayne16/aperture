@@ -30,6 +30,7 @@ export const MAX_ALERT_EVENTS = 50;
  * - A write that fails because the server gave no answer also loads the alerts again.
  * - applyServerUpdate merges an alert pushed by the backend; it ignores updates whose updatedAt is
  *   older than the stored one, and ignores ids it doesn't know about unless loaded.
+ * - applyServerDelete drops an alert deleted in any window.
  * - recordEvent keeps events newest-first, unique by event id, capped at MAX_ALERT_EVENTS.
  *   Returns false for a duplicate id so callers can skip a second notification.
  * - mergeEvents adds triggers from the server's history. clearEvents hides everything up to the newest one
@@ -47,6 +48,7 @@ interface AlertState {
   setEnabled(id: string, enabled: boolean): Promise<void>;
   remove(id: string): Promise<void>;
   applyServerUpdate(alert: PriceAlert): void;
+  applyServerDelete(id: string): void;
   recordEvent(event: AlertEvent): boolean;
   mergeEvents(events: readonly AlertEvent[]): void;
   clearEvents(): void;
@@ -315,10 +317,17 @@ export const useAlertStore = create<AlertStoreState>()((set, get) => {
       const s = get();
       if (s.deletedIds.includes(alert.id)) return;
       const known = s.confirmed.some((a) => a.id === alert.id);
+      if (!known && s.inflightLoad) {
+        // ** The load may have read the alerts before this one was created, so it starts over.
+        void s.load({ force: true, quiet: true });
+        return;
+      }
       if (!known && s.status !== 'ready') return;
       const confirmed = upsert(s.confirmed, alert);
       if (confirmed !== s.confirmed) commit({ confirmed });
     },
+
+    applyServerDelete: forget,
 
     recordEvent(event) {
       const { events } = get();

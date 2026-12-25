@@ -27,6 +27,7 @@ interface LoadOptions {
  *   already being added joins that request.
  * - removeSymbol and reorder are optimistic: the UI updates immediately; on failure the previous
  *   state is restored, an error toast is shown, and the promise still resolves.
+ * - applyServerUpdate shows a list saved in any window, unless a newer one is already shown.
  */
 export interface WatchlistState {
   status: LoadStatus;
@@ -38,10 +39,15 @@ export interface WatchlistState {
   addSymbol(symbol: string): Promise<void>;
   removeSymbol(symbol: string): Promise<void>;
   reorder(symbols: readonly string[]): Promise<void>;
+  applyServerUpdate(watchlist: Watchlist): void;
 }
 
 function messageOf(error: unknown): string {
   return error instanceof Error && error.message !== '' ? error.message : 'Something went wrong. Try again.';
+}
+
+function isOlder(candidate: Watchlist, current: Watchlist | null): boolean {
+  return current !== null && Date.parse(candidate.updatedAt) < Date.parse(current.updatedAt);
 }
 
 /** The server no longer has what the optimistic write removed, so the removal already holds. */
@@ -54,6 +60,8 @@ let inFlightLoad: Promise<void> | null = null;
 let loadSeq = 0;
 /** Writes in flight. A server copy is adopted only once the last of them settles. */
 let pendingWrites = 0;
+/** The newest server copy that waits for those writes. */
+let waitingCopy: Watchlist | null = null;
 /** Adds in flight by symbol, so a repeated add joins the first. */
 const pendingAdds = new Map<string, Promise<void>>();
 
@@ -62,19 +70,29 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
     set((s) => (s.watchlist ? { watchlist: { ...s.watchlist, symbols: update(s.watchlist.symbols) } } : s));
   }
 
-  // Adopts the server's copy once no other write is in flight. Until then only this write's own
-  // change is applied, so a response can't undo optimistic changes still pending.
+  /** Shows the server's newest copy once no write is in flight, so it can't undo a change still pending. */
+  function adopt(server: Watchlist | null = waitingCopy): void {
+    if (server !== null && !isOlder(server, waitingCopy)) waitingCopy = server;
+    if (pendingWrites > 0 || waitingCopy === null) return;
+    set({ watchlist: waitingCopy });
+    waitingCopy = null;
+  }
+
+  // Until the last write settles, only this write's own change is applied.
   function settle(
     server: Watchlist,
     ownChange: (symbols: string[]) => string[] = (symbols) => symbols,
   ): void {
-    pendingWrites -= 1;
-    if (pendingWrites <= 0) {
-      pendingWrites = 0;
-      set({ watchlist: server });
-    } else {
-      updateSymbols(ownChange);
-    }
+    pendingWrites = Math.max(0, pendingWrites - 1);
+    if (pendingWrites > 0) updateSymbols(ownChange);
+    adopt(server);
+  }
+
+  /** Ends a write that failed, after `undo` has taken back its optimistic change. */
+  function settleFailed(undo?: () => void): void {
+    pendingWrites = Math.max(0, pendingWrites - 1);
+    undo?.();
+    adopt();
   }
 
   /** A write without an answer may still have been saved, so the server's copy is read again. */
@@ -88,7 +106,7 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
     try {
       server = await api.addSymbol(symbol);
     } catch (error) {
-      pendingWrites -= 1;
+      settleFailed();
       reloadAfter(error);
       throw error;
     }
@@ -112,7 +130,9 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
         await Promise.resolve();
         try {
           const watchlist = await api.getWatchlist();
-          if (isCurrent()) set({ status: 'ready', error: null, watchlist });
+          if (!isCurrent()) return;
+          set({ status: 'ready', error: null });
+          adopt(watchlist);
         } catch (error) {
           if (isCurrent()) set({ status: 'error', error: messageOf(error) });
         } finally {
@@ -142,9 +162,13 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
       try {
         settle(await api.removeSymbol(normalized));
       } catch (error) {
-        pendingWrites -= 1;
-        if (alreadyGone(error)) return;
-        updateSymbols((symbols) => reinsertAt(symbols, normalized, index, (a, b) => a === b));
+        if (alreadyGone(error)) {
+          settleFailed();
+          return;
+        }
+        settleFailed(() => {
+          updateSymbols((symbols) => reinsertAt(symbols, normalized, index, (a, b) => a === b));
+        });
         showToast({ tone: 'error', title: `Couldn't remove ${normalized}`, description: messageOf(error) });
         reloadAfter(error);
       }
@@ -168,11 +192,18 @@ export const useWatchlistStore = create<WatchlistState>()((set, get) => {
       try {
         settle(await api.reorderSymbols(attempted));
       } catch (error) {
-        pendingWrites -= 1;
-        updateSymbols((current) => undoReorder(current, attempted, previous));
+        settleFailed(() => {
+          updateSymbols((current) => undoReorder(current, attempted, previous));
+        });
         showToast({ tone: 'error', title: "Couldn't reorder symbols", description: messageOf(error) });
         reloadAfter(error);
       }
+    },
+
+    applyServerUpdate(watchlist) {
+      // ** A load in flight may have read the list before this change, so it starts over.
+      if (inFlightLoad) void get().load({ force: true, quiet: true });
+      else if (!isOlder(watchlist, get().watchlist)) adopt(watchlist);
     },
   };
 });

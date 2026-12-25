@@ -1,4 +1,5 @@
 import { useConnectionStore } from '../data/connectionStore';
+import { realtime } from '../data/dataLayer';
 import { onConnected } from '../data/recovery';
 import { useAlertStore } from '../features/alerts/alertStore';
 import { syncTriggers } from '../features/notifications/missedTriggers';
@@ -8,9 +9,9 @@ import { useWatchlistStore } from '../features/watchlists/watchlistStore';
 export const RETRY_INTERVAL_MS = 10_000;
 
 /**
- * Loads the watchlist, alerts and trigger history, and loads them again after every reconnect, because
- * changes made meanwhile (another window, an alert that fired) are not re-sent. Failed loads are tried again
- * until they work. Returns a function that stops all of it.
+ * Loads the watchlist, alerts and trigger history, and follows changes made in other windows. Loads
+ * everything again after a reconnect, because changes made meanwhile are not re-sent. Failed loads are tried
+ * again until they work. Returns a function that stops all of it.
  */
 export function startServerSync(): () => void {
   const stores = [useWatchlistStore, useAlertStore];
@@ -21,6 +22,15 @@ export function startServerSync(): () => void {
 
   for (const store of stores) void store.getState().load();
   void loadTriggers();
+
+  const stopFollowing = [
+    realtime.onWatchlist((watchlist) => {
+      useWatchlistStore.getState().applyServerUpdate(watchlist);
+    }),
+    realtime.onAlertDeleted((id) => {
+      useAlertStore.getState().applyServerDelete(id);
+    }),
+  ];
 
   let connectedBefore = false;
   const stopReloading = onConnected(() => {
@@ -43,6 +53,7 @@ export function startServerSync(): () => void {
 
   return () => {
     stopReloading();
+    for (const stop of stopFollowing) stop();
     clearInterval(retries);
   };
 }

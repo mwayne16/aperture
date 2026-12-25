@@ -527,5 +527,8 @@ export function createMockRealtime(options: MockRealtimeOptions): MockRealtime {
     onQuotes: (listener) => subscribe(quoteListeners, listener),
     onAlert: (listener) => subscribe(alertListeners, listener),
     onAlertUpdated: (listener) => subscribe(alertUpdateListeners, listener),
+    // ** Each window simulates its own server, so no other window changes this one's data.
+    onAlertDeleted: () => () => undefined,
+    onWatchlist: () => () => undefined,
   };
 }

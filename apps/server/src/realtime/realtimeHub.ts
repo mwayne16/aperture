@@ -45,9 +45,10 @@ interface Client {
 
 /**
  * The app's realtime connections. Each subscribes to the symbols it shows and receives their quotes in
- * coalesced batches, the market-data status, and alert events. A subscription is answered at once with the
- * symbols' latest quotes, so a reconnecting app recovers without the messages it missed. Connections that
- * stop answering pings, or fall too far behind, are closed; the app reconnects and subscribes again.
+ * coalesced batches, the market-data status, alert events and saved changes. A subscription is answered at
+ * once with the symbols' latest quotes, so a reconnecting app recovers without the messages it missed.
+ * Connections that stop answering pings, or fall too far behind, are closed; the app reconnects and
+ * subscribes again.
  */
 export class RealtimeHub {
   private readonly options: RealtimeHubOptions;
@@ -127,6 +128,11 @@ export class RealtimeHub {
   /** Every symbol any connection subscribes to. */
   subscribedSymbols(): string[] {
     return [...new Set([...this.clients].flatMap((client) => [...client.subscriptions]))];
+  }
+
+  /** Sends a message to every connection, e.g. so all windows show a change made in one of them. */
+  broadcast(message: RealtimeServerMessage): void {
+    for (const client of this.clients) this.send(client, message);
   }
 
   /** Closes every connection and stops listening. */
@@ -217,10 +223,6 @@ export class RealtimeHub {
     if (key === this.lastStatus) return;
     this.lastStatus = key;
     this.broadcast({ type: 'status', status });
-  }
-
-  private broadcast(message: RealtimeServerMessage): void {
-    for (const client of this.clients) this.send(client, message);
   }
 
   private send(client: Client, message: RealtimeServerMessage): void {

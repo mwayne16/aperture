@@ -15,17 +15,17 @@ import { WATCHLIST_ID, WatchlistEntity, WatchlistSymbolEntity } from './watchlis
 export class WatchlistService {
   private readonly dataSource: DataSource;
   private readonly now: () => Date;
-  private readonly onChange: () => void;
+  private readonly onChange: (saved: Watchlist) => void;
   private readonly saveLimitMs: number;
 
   /**
-   * `onChange` runs after each committed change, e.g. so live prices follow the watchlist. A change that takes
-   * longer than `saveLimitMs` is undone.
+   * `onChange` runs after each committed change with the saved list, e.g. so live prices follow it. A change
+   * that takes longer than `saveLimitMs` is undone.
    */
   constructor(
     dataSource: DataSource,
     now: () => Date = () => new Date(),
-    onChange: () => void = () => undefined,
+    onChange: (saved: Watchlist) => void = () => undefined,
     saveLimitMs = Infinity,
   ) {
     this.dataSource = dataSource;
@@ -99,7 +99,7 @@ export class WatchlistService {
       });
       return read(manager);
     });
-    this.onChange();
+    this.onChange(updated);
     return updated;
   }
 }

@@ -6,6 +6,7 @@ import {
   type RealtimeServerMessage,
 } from '@aperture/shared/realtime';
 import { normalizeSymbol } from '@aperture/shared/symbols';
+import type { Watchlist } from '@aperture/shared/watchlist';
 import type { ConnectionInfo, RealtimeClient } from '../realtime';
 import { feedProblem } from './feedProblem';
 
@@ -76,6 +77,8 @@ export function createRealtimeClient(url: string, random: () => number = Math.ra
   const quoteListeners = createListeners<readonly Quote[]>();
   const alertListeners = createListeners<AlertEvent>();
   const alertUpdateListeners = createListeners<PriceAlert>();
+  const alertDeletionListeners = createListeners<string>();
+  const watchlistListeners = createListeners<Watchlist>();
 
   function setConnection(patch: Partial<ConnectionInfo>): void {
     connection = { ...connection, ...patch };
@@ -124,6 +127,12 @@ export function createRealtimeClient(url: string, random: () => number = Math.ra
         return;
       case 'alertUpdated':
         alertUpdateListeners.emit(message.alert);
+        return;
+      case 'alertDeleted':
+        alertDeletionListeners.emit(message.id);
+        return;
+      case 'watchlist':
+        watchlistListeners.emit(message.watchlist);
         return;
       case 'error':
         console.warn(`The server refused a realtime message: ${message.message}`);
@@ -228,5 +237,7 @@ export function createRealtimeClient(url: string, random: () => number = Math.ra
     onQuotes: quoteListeners.add,
     onAlert: alertListeners.add,
     onAlertUpdated: alertUpdateListeners.add,
+    onAlertDeleted: alertDeletionListeners.add,
+    onWatchlist: watchlistListeners.add,
   };
 }

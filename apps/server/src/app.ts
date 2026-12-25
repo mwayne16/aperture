@@ -115,19 +115,32 @@ export function buildApp(
     return reply.code(up ? 200 : 503).send(health);
   });
 
-  // ** Live prices follow the watchlist and enabled alerts, and alert evaluation follows the alerts, so
-  // both services report their changes.
+  // ** Live prices follow the watchlist and enabled alerts, alert evaluation follows the alerts, and every
+  // app window shows both, so the services report their changes.
   let live: LiveMarketData | null = null;
   let monitor: AlertMonitor | null = null;
   let hub: RealtimeHub | null = null;
   const saveLimitMs = requestTimeoutMs * SAVE_SHARE;
-  const watchlist = new WatchlistService(dataSource, undefined, () => void live?.refresh(), saveLimitMs);
+  const watchlist = new WatchlistService(
+    dataSource,
+    undefined,
+    (saved) => {
+      void live?.refresh();
+      hub?.broadcast({ type: 'watchlist', watchlist: saved });
+    },
+    saveLimitMs,
+  );
   const alerts = new AlertService(
     dataSource,
     undefined,
-    () => {
+    (change) => {
       void live?.refresh();
       void monitor?.reload();
+      hub?.broadcast(
+        'alert' in change
+          ? { type: 'alertUpdated', alert: change.alert }
+          : { type: 'alertDeleted', id: change.deletedId },
+      );
     },
     saveLimitMs,
   );
