@@ -112,10 +112,10 @@ describe('quotes', () => {
     });
   });
 
-  it('returns nothing for a symbol it does not track or has no baseline for', async () => {
+  it('returns nothing for a symbol it does not track, and an unavailable quote for one the provider does not know', async () => {
     provider.snapshots.delete('NVDA');
     await live.start();
-    expect(live.quote('NVDA')).toBeNull();
+    expect(live.quote('NVDA')).toMatchObject({ status: 'unavailable', last: null });
     expect(live.quote('TSLA')).toBeNull();
   });
 
@@ -163,6 +163,29 @@ describe('polling', () => {
     stream().status('stocks', 'connected');
     stream().handlers.onSubscribed('stocks', ['AAPL']);
     expect(live.status().polled).toEqual(['MSFT', 'BTC/USD', 'NVDA']);
+  });
+});
+
+describe('changes without new prices', () => {
+  it('reports its symbols after a failed poll, so listeners see them turn stale', async () => {
+    await live.start();
+    const seen: string[] = [];
+    live.onChange((symbol) => seen.push(symbol));
+    provider.failWith = new ProviderError('unavailable', 'Alpaca could not be reached.');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect([seen.includes('NVDA'), live.latest('NVDA')?.status]).toEqual([true, 'live']);
+    seen.length = 0;
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect([seen.includes('NVDA'), live.latest('NVDA')?.status]).toEqual([true, 'stale']);
+  });
+
+  it('gives a symbol the provider does not know an unavailable quote', async () => {
+    demand = { focus: [], alerts: ['ZZZZ'], watchlist: [], viewed: [] };
+    const seen: string[] = [];
+    live.onChange((symbol) => seen.push(symbol));
+    await live.start();
+    expect(seen).toEqual(['ZZZZ']);
+    expect(live.latest('ZZZZ')).toMatchObject({ symbol: 'ZZZZ', last: null, status: 'unavailable' });
   });
 });
 
@@ -290,9 +313,8 @@ describe('changes, status and the latest quote', () => {
   });
 
   it('marks the latest quote stale once polling falls behind, and has none before the first snapshot', async () => {
-    provider.snapshots.delete('NVDA');
+    expect(live.latest('AAPL')).toBeNull();
     await live.start();
-    expect(live.latest('NVDA')).toBeNull();
     expect(live.latest('AAPL')?.status).toBe('live');
     provider.failWith = new ProviderError('unavailable', 'Alpaca could not be reached.');
     await vi.advanceTimersByTimeAsync(2 * POLL_INTERVAL_MS);
