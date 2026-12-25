@@ -18,13 +18,13 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   PR #5. (2) Live prices: one Alpaca connection per channel, the 30-symbol budget, connection status
   (`GET /market-data/status`), polling for the rest: PR #6. (3) The curated news feed (plan section 2.6)
   with the Redis cache: PR #7. Alpaca news only for now (user's choice, 2026-11-15); a second source waits
-  for the user to pick a provider. The `reason` tag isn't shown in the UI yet (frontend integration).
+  for the user to pick a provider.
   Verified against real Alpaca on 2026-11-21 with the user's paper keys (Friday evening, stocks closed):
   about 12,900 instruments with correct ETF classification, search, stock and crypto snapshots (unknown
   symbols in a batch come back unavailable without failing it), history for every range, the screener
   (on the free plan), news, the crypto stream (connects, confirms subscriptions, ticks reach `/realtime`),
   and a BTC/USD alert that fired once on the next real trade and didn't repeat. No log line held the keys.
-  Not yet seen with real data: stock ticks during market hours. The check found four problems, fixed on `fix/live-data-findings`: movers
+  Not yet seen with real data: stock ticks during market hours. The check found four problems, fixed in PR #10: movers
   full of warrants and stale prices, history floors, quotes "live" after the close, and crypto news (none).
 - Phase 4 (real-time updates and alerting): **merged 2026-11-21** in three PRs.
   (1) Server-side alert evaluation with the trigger history table and `GET /alerts/events`: **merged
@@ -35,18 +35,21 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
 - Phase 5 (frontend integration): **merged 2026-12-24** (PR #12). The app runs on the server's
   HTTP API and `/realtime`; simulation is a separate demo mode. Walked against real Alpaca data on Dec 24
   after the early close: dashboard, Discover (7,338 stocks), stock and crypto pages, a watchlist change, a BTC
-  alert that fired once, and a server stop and restart. Not yet seen: stock ticks during market hours, a
-  real Windows toast.
+  alert that fired once, and a server stop and restart. Not yet seen: stock ticks during market hours.
 - Phase 6 (testing and reliability): **merged 2026-12-24** (PR #13). The app uses the shared API types.
   New tests run the compiled server as its own process and break real PostgreSQL and Redis connections through
   a proxy; what they found is fixed (see "Outages" below). The app contains rendering errors and crashes,
   failed loads recover without a click, and all windows show the same lists. Walked with the real server and
   Alpaca data: database down and frozen, internet cut, server restarted, two windows. In the built app, 124
   price updates a second cost no frames and typing still answered within 40 ms.
-- Phase 7 (packaging): **built 2026-12-24 on `feat/packaging`.** The server runs in Docker next to PostgreSQL and
-  Redis, and a Windows installer holds the app. Test-installed into a scratch folder: shortcuts, "Installed apps"
-  entry, smoke test of the installed program, uninstall without leftovers. The first run with the user's real settings
-  also showed that only 15 symbols could stream; fixed. Not yet seen: a real Windows toast from the installed app.
+- Phase 7 (packaging): **merged 2026-12-24** (PR #14). The server runs in Docker next to PostgreSQL and Redis, and a
+  Windows installer holds the app. The first run with the user's real settings also showed that only 15 symbols could
+  stream; fixed. Checked against the plan's acceptance criteria that night, on `fix/setup-from-scratch`:
+  - Setup from a fresh clone failed, because Electron no longer downloads itself during `npm install`; fixed.
+  - A real Windows notification from a development build: on screen after 0.3 s, and a click opened the stock page.
+- All phases of the plan are built. Still open: stock ticks during market hours, a real installation (see "Claude's
+  shell" under Lessons learned) with a notification under the app's own name, a second news source (the user picks the
+  provider), and the two Raspberry Pi parts below.
 - Track phase status in this section. Update it whenever a phase is approved or completed.
 
 ## Product decisions that override the plan
@@ -66,7 +69,8 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
 ## Machine constraints (Windows, low C: drive)
 - C: has very little free space. Everything heavy lives on D:.
   - The npm cache is set at user level to `D:\dev-cache\npm`. Don't change it.
-  - Electron download cache is `D:\dev-cache\electron`. Set `electron_config_cache` to it before installing electron.
+  - Electron download cache is `D:\dev-cache\electron`. Set `electron_config_cache` to it before the first start after
+    an Electron update, because that is when it downloads.
   - electron-builder cache is `D:\dev-cache\electron-builder` (`ELECTRON_BUILDER_CACHE`).
   - Playwright browsers go in `D:\dev-cache\playwright` (`PLAYWRIGHT_BROWSERS_PATH`).
   - Docker Desktop data is already on `D:\Docker\WSL`.
@@ -458,8 +462,17 @@ Inline comments that explain a non-obvious decision start with `// **`.
   and both times Vite served the wrong module.
 - `git stash push <path>` also stashes renames already staged with `git mv`, and popping it then conflicts.
   Commit or unstage the renames before stashing one path.
-- `npm install` didn't download Electron's runtime here (2026-11-14). Run `node node_modules/electron/install.js`
-  with `electron_config_cache` set, and check `node_modules/electron/dist` exists.
+- `npm install` doesn't download Electron's runtime: Electron 45 has no install script and fetches it on first use.
+  electron-vite and electron-builder only look for it and fail, so our scripts run `install-electron` first. This
+  checkout hid that for six weeks. Try setup changes in a fresh clone, with its own `COMPOSE_PROJECT_NAME` and ports in
+  `.env` so it can't touch the user's containers.
+- Claude's shell writes to a private copy of `%APPDATA%` and `%LOCALAPPDATA%` (found 2026-12-24); other folders and the
+  registry are the real ones. A Start menu shortcut made there never reaches the real Start menu, and Windows shows no
+  notification banners for an app that isn't on it. So a test installation from that shell can't show whether the
+  installed app's notifications work.
+- Installing with `--no-audit` hid 20 known vulnerabilities in the development tools. Let npm report them, and take
+  fixes with `npm audit fix --before=<a week ago>`, so no hours-old release gets installed. The 8 left are inside
+  electron-builder 26.18.1, which has no newer release: it uses them only on its own tools and our configuration.
 - Reproduce a flaky test before fixing it: run it with `{ repeats: 40 }` and log the state it asserts on.
   A guessed fix (`ea66de1`) left the unread-count flake in place; the cause was the seeded demo alerts, which
   fire about a minute into a session. QA tests that count app-wide state must turn those alerts off first.
