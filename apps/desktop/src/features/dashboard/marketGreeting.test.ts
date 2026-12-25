@@ -18,15 +18,26 @@ describe('greetingFor', () => {
 });
 
 describe('sessionView', () => {
+  const on = (day: string, time: string) => sessionView(Date.parse(`${day}T${time}:00-05:00`));
+
   it('labels each session and pulses only while the market is open', () => {
-    expect(sessionView('open')).toMatchObject({ label: 'Market open', tone: 'gain', pulse: true });
-    expect(sessionView('pre-market')).toMatchObject({ label: 'Pre-market', tone: 'warning', pulse: false });
-    expect(sessionView('after-hours')).toMatchObject({ label: 'After hours', tone: 'warning', pulse: false });
-    expect(sessionView('closed')).toMatchObject({ label: 'Market closed', tone: 'muted', pulse: false });
+    expect(on('2026-12-02', '10:00')).toMatchObject({ label: 'Market open', tone: 'gain', pulse: true });
+    expect(on('2026-12-02', '08:00')).toMatchObject({ label: 'Pre-market', tone: 'warning', pulse: false });
+    expect(on('2026-12-02', '17:00')).toMatchObject({ label: 'After hours', tone: 'warning', pulse: false });
+    expect(on('2026-12-02', '21:00')).toMatchObject({ label: 'Market closed', tone: 'muted', pulse: false });
   });
 
-  it('reminds that crypto keeps trading while stocks are closed', () => {
-    expect(sessionView('closed').detail).toContain('Crypto trades around the clock');
+  it('gives the closing time of the day, which is early before some holidays', () => {
+    expect(on('2026-12-02', '10:00').detail).toBe('US stock markets are open until 16:00 ET.');
+    expect(on('2026-12-24', '10:00').detail).toBe('US stock markets are open until 13:00 ET.');
+    expect(on('2026-12-24', '14:00').detail).toBe(
+      'Regular trading closed at 13:00 ET. After-hours trading runs until 17:00 ET.',
+    );
+  });
+
+  it('is closed on a holiday, and reminds that crypto keeps trading', () => {
+    expect(on('2026-12-25', '10:00').label).toBe('Market closed');
+    expect(on('2026-12-25', '10:00').detail).toContain('Crypto trades around the clock');
   });
 });
 

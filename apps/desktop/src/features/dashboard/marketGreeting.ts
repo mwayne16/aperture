@@ -1,4 +1,4 @@
-import type { MarketSession } from '../shell/marketSession';
+import { closingTimes, marketSession, type MarketSession } from '../shell/marketSession';
 
 /** Wording for the dashboard header: a greeting by local time and a sentence on the US session. */
 
@@ -20,35 +20,43 @@ export interface SessionView {
   detail: string;
 }
 
-const SESSION_VIEWS: Readonly<Record<MarketSession, SessionView>> = {
+const SESSION_VIEWS: Readonly<Record<MarketSession, Omit<SessionView, 'detail'>>> = {
   open: {
     label: 'Market open',
     tone: 'gain',
     pulse: true,
-    detail: 'US stock markets are open until 16:00 ET.',
   },
   'pre-market': {
     label: 'Pre-market',
     tone: 'warning',
     pulse: false,
-    detail: 'Regular trading opens at 09:30 ET.',
   },
   'after-hours': {
     label: 'After hours',
     tone: 'warning',
     pulse: false,
-    detail: 'Regular trading closed at 16:00 ET. After-hours trading runs until 20:00 ET.',
   },
   closed: {
     label: 'Market closed',
     tone: 'muted',
     pulse: false,
-    detail: 'US stock markets are closed. Crypto trades around the clock.',
   },
 };
 
-export function sessionView(session: MarketSession): SessionView {
-  return SESSION_VIEWS[session];
+/** The US session at `epochMs`, with the day's real closing time (some days end early). */
+export function sessionView(epochMs: number): SessionView {
+  const session = marketSession(epochMs);
+  return { ...SESSION_VIEWS[session], detail: sessionDetail(session, epochMs) };
+}
+
+function sessionDetail(session: MarketSession, epochMs: number): string {
+  const times = closingTimes(epochMs);
+  if (session === 'closed' || times === null) {
+    return 'US stock markets are closed. Crypto trades around the clock.';
+  }
+  if (session === 'pre-market') return 'Regular trading opens at 09:30 ET.';
+  if (session === 'open') return `US stock markets are open until ${times.close} ET.`;
+  return `Regular trading closed at ${times.close} ET. After-hours trading runs until ${times.afterHoursEnd} ET.`;
 }
 
 const MARKET_DATE = new Intl.DateTimeFormat('en-US', {
