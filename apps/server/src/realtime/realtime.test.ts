@@ -204,6 +204,37 @@ describe('realtime alerts', () => {
   });
 });
 
+it('tells every connection about saved watchlist and alert changes, whichever window made them', async () => {
+  // ** Without market data too: the lists don't depend on it.
+  const server = await start(null);
+  const windows = [await connect(), await connect()];
+
+  await server.inject({ method: 'POST', url: '/watchlist/symbols', payload: { symbol: 'AAPL' } });
+  const removed = await server.inject({ method: 'DELETE', url: '/watchlist/symbols/AAPL' });
+  const created = await server.inject({
+    method: 'POST',
+    url: '/alerts',
+    payload: { symbol: 'AAPL', condition: 'above', targetPrice: 200, tag: 'buy' },
+  });
+  const { id } = created.json<PriceAlert>();
+  const changed = await server.inject({
+    method: 'PATCH',
+    url: `/alerts/${id}`,
+    payload: { targetPrice: 300 },
+  });
+  await server.inject({ method: 'DELETE', url: `/alerts/${id}` });
+  // ** A refused change is no change.
+  expect((await server.inject({ method: 'DELETE', url: `/alerts/${id}` })).statusCode).toBe(404);
+
+  for (const client of windows) {
+    expect(await client.next('alertDeleted')).toEqual({ type: 'alertDeleted', id });
+    expect(client.all('alertDeleted')).toHaveLength(1);
+    expect(client.all('watchlist').map((m) => m.watchlist.symbols)).toEqual([['AAPL'], []]);
+    expect(client.all('watchlist')[1]?.watchlist).toEqual(removed.json());
+    expect(client.all('alertUpdated').map((m) => m.alert)).toEqual([created.json(), changed.json()]);
+  }
+});
+
 describe('realtime validation and limits', () => {
   it('answers a bad message with an error and keeps the connection open', async () => {
     await start();

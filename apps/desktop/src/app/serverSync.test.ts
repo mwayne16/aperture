@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ConnectionState } from '../data/realtime';
 import { ApiError } from '../data/api';
 import { INITIAL_CONNECTION, useConnectionStore } from '../data/connectionStore';
-import { api } from '../data/dataLayer';
+import { api, realtime } from '../data/dataLayer';
 import { useAlertStore } from '../features/alerts/alertStore';
 import { useWatchlistStore } from '../features/watchlists/watchlistStore';
 import { RETRY_INTERVAL_MS, startServerSync } from './serverSync';
@@ -44,6 +44,25 @@ it('loads once at startup and again after every reconnect', async () => {
   });
   expect(getWatchlist).toHaveBeenCalledTimes(2);
   expect(listEvents).toHaveBeenCalledTimes(2);
+});
+
+it('follows changes made in other windows', async () => {
+  const onWatchlist = vi.spyOn(realtime, 'onWatchlist');
+  const onAlertDeleted = vi.spyOn(realtime, 'onAlertDeleted');
+  stop = startServerSync();
+  await vi.waitFor(() => {
+    expect(useAlertStore.getState().status).toBe('ready');
+    expect(useWatchlistStore.getState().status).toBe('ready');
+  });
+
+  const updatedAt = new Date(Date.now() + 1_000).toISOString();
+  onWatchlist.mock.calls[0]?.[0]({ symbols: ['JPM'], updatedAt });
+  expect(useWatchlistStore.getState().watchlist?.symbols).toEqual(['JPM']);
+
+  const ids = () => useAlertStore.getState().alerts.map((alert) => alert.id);
+  const [first = '', ...rest] = ids();
+  onAlertDeleted.mock.calls[0]?.[0](first);
+  expect(ids()).toEqual(rest);
 });
 
 it('loads again on the first connection when the app started before the server', async () => {

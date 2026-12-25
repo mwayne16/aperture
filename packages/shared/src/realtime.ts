@@ -1,11 +1,12 @@
 import type { AlertEvent, PriceAlert } from './alerts.js';
 import type { MarketDataStatus, Quote } from './marketData.js';
+import type { Watchlist } from './watchlist.js';
 
 /**
  * The WebSocket protocol between the app and the server, at `REALTIME_PATH`. Messages are JSON objects
- * with a `type`. The app keeps one connection, sends which symbols it shows, and receives their quotes,
- * the server's market-data status and alert events. After connecting or reconnecting, the app subscribes
- * again and gets a snapshot of every symbol, so it recovers without the messages it missed.
+ * with a `type`. Each app window keeps one connection, sends which symbols it shows, and receives their
+ * quotes, the server's market-data status, alert events and saved changes. After connecting or reconnecting,
+ * it subscribes again and gets a snapshot of every symbol, so it recovers without the messages it missed.
  */
 
 export const REALTIME_PATH = '/realtime';
@@ -60,10 +61,22 @@ export interface AlertMessage {
   event: AlertEvent;
 }
 
-/** An alert's saved state changed because it fired or re-armed. */
+/** An alert was saved: the user created or changed it in any window, or it fired or re-armed. */
 export interface AlertUpdatedMessage {
   type: 'alertUpdated';
   alert: PriceAlert;
+}
+
+/** The user deleted an alert in any window. */
+export interface AlertDeletedMessage {
+  type: 'alertDeleted';
+  id: string;
+}
+
+/** The user changed the watchlist in any window. */
+export interface WatchlistMessage {
+  type: 'watchlist';
+  watchlist: Watchlist;
 }
 
 /** The server couldn't use a message from the app. The connection stays open. */
@@ -77,4 +90,6 @@ export type RealtimeServerMessage =
   | StatusMessage
   | AlertMessage
   | AlertUpdatedMessage
+  | AlertDeletedMessage
+  | WatchlistMessage
   | RealtimeErrorMessage;

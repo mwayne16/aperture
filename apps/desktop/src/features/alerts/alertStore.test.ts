@@ -333,6 +333,30 @@ describe('applyServerUpdate', () => {
     store().applyServerUpdate(later(current, { armed: false }));
     expect(shown(MSFT)).toBeUndefined();
   });
+
+  it('reads the alerts again when another window creates one during a load', async () => {
+    const [seed] = await api.listAlerts();
+    const listAlerts = vi.spyOn(api, 'listAlerts').mockImplementationOnce(() => new Promise(() => undefined));
+    void store().load();
+    await vi.waitFor(() => {
+      expect(listAlerts).toHaveBeenCalledOnce();
+    });
+    store().applyServerUpdate({ ...seed!, id: 'alert-new' });
+    await vi.waitFor(() => {
+      expect(store().status).toBe('ready');
+    });
+    expect(listAlerts).toHaveBeenCalledTimes(2);
+  });
+});
+
+it('drops an alert deleted in another window, and keeps late updates from bringing it back', async () => {
+  await loaded();
+  const current = shown(MSFT)!;
+  store().applyServerDelete(MSFT);
+  expect(shown(MSFT)).toBeUndefined();
+  store().applyServerUpdate(later(current, { armed: false }));
+  expect(shown(MSFT)).toBeUndefined();
+  expect(toasts()).toEqual([]);
 });
 
 describe('trigger events', () => {

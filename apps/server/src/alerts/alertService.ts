@@ -13,11 +13,14 @@ import { toAlertEvent, toPriceAlert } from './alertMappers.js';
 
 const notFound = (): ApiHttpError => new ApiHttpError('NOT_FOUND', 'Alert not found.');
 
+/** A saved change: the alert as it is now, or the id of a deleted one. */
+type AlertChange = { alert: PriceAlert } | { deletedId: string };
+
 /** Price alert management. Evaluating alerts against prices is not part of this service. */
 export class AlertService {
   private readonly dataSource: DataSource;
   private readonly now: () => Date;
-  private readonly onChange: () => void;
+  private readonly onChange: (change: AlertChange) => void;
   private readonly saveLimitMs: number;
 
   /**
@@ -27,7 +30,7 @@ export class AlertService {
   constructor(
     dataSource: DataSource,
     now: () => Date = () => new Date(),
-    onChange: () => void = () => undefined,
+    onChange: (change: AlertChange) => void = () => undefined,
     saveLimitMs = Infinity,
   ) {
     this.dataSource = dataSource;
@@ -62,8 +65,9 @@ export class AlertService {
       triggerCount: 0,
     });
     await saveInTime(this.dataSource, this.saveLimitMs, (manager) => manager.insert(AlertEntity, alert));
-    this.onChange();
-    return toPriceAlert(alert);
+    const created = toPriceAlert(alert);
+    this.onChange({ alert: created });
+    return created;
   }
 
   /**
@@ -98,7 +102,7 @@ export class AlertService {
       await manager.update(AlertEntity, id, changes);
       return toPriceAlert(Object.assign(current, changes));
     });
-    this.onChange();
+    this.onChange({ alert: updated });
     return updated;
   }
 
@@ -117,6 +121,6 @@ export class AlertService {
       const result = await manager.delete(AlertEntity, id);
       if (result.affected === 0) throw notFound();
     });
-    this.onChange();
+    this.onChange({ deletedId: id });
   }
 }
