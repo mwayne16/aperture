@@ -17,6 +17,13 @@
   background-color: var(--bg-app);
 }
 
+.shell-crash {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background-color: var(--bg-app);
+}
+
 /* Dialogs, drawers and toasts position themselves, so they never take a grid cell. */
 .shell__overlays {
   position: absolute;
