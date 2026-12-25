@@ -24,6 +24,9 @@ export function typeScriptConfig({ tsconfigRootDir, globals, allowDefaultProject
         '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
         '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
         '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+        // ** Off because it only raises false alarms here: Electron and ws each declare one class twice, and tests
+        // write request bodies as plain literals. TypeScript still checks that the fields match.
+        '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
         // ** Barrel files slow Vite's unbundled dev server and hinder tree shaking, so re-exports are banned.
         'no-restricted-syntax': [
           'error',

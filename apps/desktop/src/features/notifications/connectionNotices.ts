@@ -44,7 +44,7 @@ export function trackOutage(
     if (now - outage.restoredAt > FLAP_WINDOW_MS) return newOutage(info, now, createId);
     return { ...outage, drops: outage.drops + 1, lastDropAt: now, restoredAt: null };
   }
-  if (info.state === 'connected' && outage !== null && outage.restoredAt === null) {
+  if (info.state === 'connected' && outage?.restoredAt === null) {
     return { ...outage, restoredAt: now };
   }
   return outage;
