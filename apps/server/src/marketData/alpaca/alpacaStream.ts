@@ -11,8 +11,12 @@ export interface AlpacaStreamOptions {
   handlers: StreamHandlers;
   /** Replaces each channel's address, for tests. */
   urls?: Partial<Record<StreamChannel, string>>;
-  /** Shortens the reconnect backoff, for tests. Defaults: 10 attempts, 1 s doubling to 64 s. */
-  reconnect?: { maxAttempts?: number; initialMs?: number; maxMs?: number };
+  /**
+   * Shorter waits, for tests. By default a drop is retried 10 times, 1 s doubling to 64 s, and a connection
+   * that leaves a ping unanswered for 5 s counts as dropped (one ping every 10 s). `pongMs` must be shorter
+   * than `pingMs`, because the next ping starts the wait again.
+   */
+  reconnect?: { maxAttempts?: number; initialMs?: number; maxMs?: number; pingMs?: number; pongMs?: number };
 }
 
 interface Failure {
@@ -105,6 +109,8 @@ export function openAlpacaStream(options: AlpacaStreamOptions): MarketStream {
       maxReconnectAttempts: options.reconnect?.maxAttempts ?? MAX_RECONNECT_ATTEMPTS,
       initialReconnectMs: options.reconnect?.initialMs,
       maxReconnectMs: options.reconnect?.maxMs,
+      pingIntervalMs: options.reconnect?.pingMs,
+      pongWaitMs: options.reconnect?.pongMs,
     };
     const client: Client =
       channel === 'stocks'

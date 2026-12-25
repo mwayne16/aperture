@@ -1,7 +1,8 @@
 import { createServer, type AddressInfo } from 'node:net';
-import { afterEach, describe, expect, inject, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { RedisConnection } from '../redis/redisConnection.js';
 import { newsArticle } from '../test/fakeNewsSource.js';
+import { FaultyProxy } from '../test/faultyProxy.js';
 import { RedisNewsCache } from './redisNewsCache.js';
 
 const NOW = Date.parse('2026-11-16T15:00:00Z');
@@ -25,8 +26,8 @@ function connect(
   return redis;
 }
 
-afterEach(async () => {
-  await Promise.all(opened.splice(0).map((redis) => redis.close()));
+afterEach(() => {
+  for (const redis of opened.splice(0)) redis.close();
   warnings = [];
 });
 
@@ -69,13 +70,68 @@ describe('RedisNewsCache', () => {
   });
 });
 
+describe('RedisNewsCache during an outage', () => {
+  let proxy: FaultyProxy;
+  let redis: RedisConnection;
+  let cache: RedisNewsCache;
+  const articles = [newsArticle(NOW, { symbols: ['MSFT'] })];
+
+  beforeEach(async () => {
+    proxy = await FaultyProxy.start(inject('redisUrl'));
+    redis = connect(proxy.url);
+    await vi.waitFor(() => {
+      expect(redis.ready).toBe(true);
+    });
+    cache = new RedisNewsCache(redis);
+    await cache.set('news:test:outage', articles, 60_000);
+  });
+
+  afterEach(async () => {
+    await proxy.cut();
+  });
+
+  it('answers from memory while Redis is gone, and uses it again once it is back', async () => {
+    await proxy.cut();
+    await vi.waitFor(() => {
+      expect(redis.ready).toBe(false);
+    });
+    expect(await cache.get('news:test:outage')).toEqual(articles);
+    expect(warnings).toEqual(['Redis is unavailable; caching in memory until it is back']);
+
+    await proxy.restore();
+    await vi.waitFor(
+      () => {
+        expect(redis.ready).toBe(true);
+      },
+      { timeout: 5_000 },
+    );
+    // ** A new cache has an empty memory copy, so this read can only come from Redis.
+    expect(await new RedisNewsCache(redis).get('news:test:outage')).toEqual(articles);
+  });
+
+  it('answers from memory while Redis is frozen', async () => {
+    proxy.freeze();
+    const started = Date.now();
+    expect(await cache.get('news:test:outage')).toEqual(articles);
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+
+  it('closes at once while a frozen Redis still owes an answer', async () => {
+    proxy.freeze();
+    const pending = redis.get('news:test:outage');
+    redis.close();
+    await expect(pending).rejects.toThrow();
+    expect(redis.ready).toBe(false);
+  });
+});
+
 describe('RedisConnection', () => {
   it('closes cleanly and leaves no retry behind', async () => {
     const redis = connect('redis://127.0.0.1:1', { maxAttempts: 1, recoveryDelayMs: 60_000 });
     await vi.waitFor(() => {
       expect(warnings).toHaveLength(1);
     });
-    await redis.close();
+    redis.close();
     expect(redis.ready).toBe(false);
   });
 });
@@ -100,7 +156,7 @@ describe('RedisConnection recovery', () => {
       );
       expect(warnings).toEqual(['Redis is unavailable; caching in memory until it is back']);
     } finally {
-      await Promise.all(opened.splice(0).map((redis) => redis.close()));
+      for (const redis of opened.splice(0)) redis.close();
       await new Promise((resolve) => server.close(resolve));
     }
   });

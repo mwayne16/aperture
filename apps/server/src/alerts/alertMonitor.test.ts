@@ -1,8 +1,8 @@
 import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import type { DataSource } from 'typeorm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openTestDatabase, resetDatabase } from '../test/database.js';
-import { AlertMonitor, MAX_STORED_EVENTS } from './alertMonitor.js';
+import { AlertMonitor, MAX_STORED_EVENTS, RELOAD_RETRY_MS } from './alertMonitor.js';
 import { AlertService } from './alertService.js';
 
 let dataSource: DataSource;
@@ -200,6 +200,45 @@ describe('AlertMonitor', () => {
     await watcher.reload();
     await prices(watcher, 'TSLA', 1_000);
     expect(triggered).toEqual([]);
+  });
+
+  it('loads the alerts again shortly after a failed load', async () => {
+    await alerts.create({ symbol: 'AAPL', condition: 'above', targetPrice: 200, tag: 'buy' });
+    const watcher = monitor();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const find = vi
+      .spyOn(dataSource.manager, 'find')
+      .mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+    try {
+      await watcher.reload();
+      expect(warnings).toEqual(['Could not load alerts; keeping the current ones and trying again']);
+      vi.advanceTimersByTime(RELOAD_RETRY_MS);
+      expect(find).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      find.mockRestore();
+    }
+    // ** Joins the retry if it is still running.
+    await watcher.reload();
+    await prices(watcher, 'AAPL', 201);
+    expect(triggered).toHaveLength(1);
+  });
+
+  it('stops retrying once stopped', async () => {
+    const watcher = monitor();
+    const find = vi.spyOn(dataSource.manager, 'find').mockRejectedValue(new Error('connect ECONNREFUSED'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await watcher.reload();
+      watcher.stop();
+      vi.advanceTimersByTime(2 * RELOAD_RETRY_MS);
+      await watcher.reload();
+      vi.advanceTimersByTime(2 * RELOAD_RETRY_MS);
+      expect(find).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      find.mockRestore();
+    }
   });
 
   it('warns once while saves fail, notifies nobody, and keeps the alert armed', async () => {

@@ -25,7 +25,7 @@ beforeEach(async () => {
   provider = new FakeProvider();
   provider.snapshots.set('AAPL', snapshot('AAPL', { last: 150, lastTradeAt: Date.now() - 60_000 }));
   app = buildApp({ config: testConfig, dataSource, marketData: provider }, { logger: false });
-  await app.ready();
+  await app.listen({ host: '127.0.0.1', port: 0 });
   tradeTime = Date.now();
 });
 
