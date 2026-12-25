@@ -43,7 +43,10 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   failed loads recover without a click, and all windows show the same lists. Walked with the real server and
   Alpaca data: database down and frozen, internet cut, server restarted, two windows. In the built app, 124
   price updates a second cost no frames and typing still answered within 40 ms.
-- Phase 7 (packaging): **in progress on `feat/packaging`.** The server runs in Docker next to PostgreSQL and Redis.
+- Phase 7 (packaging): **built 2026-12-24 on `feat/packaging`.** The server runs in Docker next to PostgreSQL and
+  Redis, and a Windows installer holds the app. Test-installed into a scratch folder: shortcuts, "Installed apps"
+  entry, smoke test of the installed program, uninstall without leftovers. The first run with the user's real settings
+  also showed that only 15 symbols could stream; fixed. Not yet seen: a real Windows toast from the installed app.
 - Track phase status in this section. Update it whenever a phase is approved or completed.
 
 ## Product decisions that override the plan
@@ -124,6 +127,19 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
   renderer, restarts on change). Windows use contextIsolation, sandbox, no nodeIntegration; navigation
   rules live in `electron/navigation.ts`. The production CSP is injected at build time only, because
   Vite's dev server serves inline scripts. `npm run smoke` proves a build starts.
+- Installer: **electron-builder 26** (27 is still alpha), as the plan names it. Windows x64, NSIS, configured in
+  `apps/desktop/electron-builder.yml`; `npm run installer --workspace @aperture/desktop` builds it.
+  - Vite bundles everything the app needs, so the package holds only `out/` and `package.json`. A new dependency that
+    can't be bundled (a native module) would need `files` changed.
+  - Electron is pinned to an exact version, because electron-builder refuses a range. It packages the installed
+    Electron instead of downloading another.
+  - Electron's fuses are set for the packaged program: no plain-Node mode, no debugger flags, and it refuses to
+    start when `app.asar` was changed (tried 2026-12-24).
+  - The version is 0.1.0 in all four `package.json` files; both apps reference `@aperture/shared` by exact version.
+  - It isn't signed and doesn't update itself. The installed app keeps its settings in `%APPDATA%\Aperture`,
+    development runs in `%APPDATA%\@aperture\desktop`. Only the installed app allows a single copy, because
+    electron-vite starts the next development run before the old one is gone.
+  - Don't lint while a build runs: electron-vite writes a temporary config file that ESLint then fails on.
 - Market data is **provider-agnostic** (user request, 2026-11-14): services depend on the `MarketDataProvider`
   port in `apps/server/src/marketData/provider.ts`; each vendor is an adapter selected by
   `MARKET_DATA_PROVIDER`, and its plan limits are data the rate limiter and stream budget read.
@@ -322,9 +338,9 @@ The full spec is `stock-app-plan.md`. Read it before you change architecture.
     changes), and the main process shows an id once even when several windows ask; simulated triggers are titled "Simulated · ...". Setting `desktopNotifications`, on by default.
   - Windows needs an App User Model ID matching a Start Menu shortcut: dev runs use `process.execPath` (pin
     `node_modules\electron\dist\electron.exe` to Start to see them); the packaged app uses
-    `com.aperture.desktop`, so the installer (packaging, Phase 7) must create its shortcut with that id.
-  - The smoke test checks the round trip in a built app (`APERTURE_SMOKE_TEST=1` swaps in a recorder that
-    clicks at once): a malformed request is refused and the valid one opens `#/symbol/MSFT`. It also runs a
+    `com.aperture.desktop`, the `appId` that the installer puts on its shortcuts.
+  - The smoke test checks the round trip in a built or packaged app (`APERTURE_SMOKE_TEST` names a folder for its
+    settings and swaps in a recorder that clicks at once): a malformed request is refused and the valid one opens `#/symbol/MSFT`. It also runs a
     stand-in server and checks that HTTP and the WebSocket arrive from `app://aperture`, and crashes the page
     process on purpose, which must bring both windows back.
 - Failures in the UI: `components/ui/ErrorBoundary.tsx` wraps the app, each page, each dashboard card and the chart,

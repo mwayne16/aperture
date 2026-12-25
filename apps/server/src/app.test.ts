@@ -52,7 +52,7 @@ describe('GET /health', () => {
       const body = response.json<HealthResponse>();
       expect(body).toMatchObject({
         status: 'ok',
-        version: '0.0.0',
+        version: expect.stringMatching(/^\d+\.\d+\.\d+$/) as string,
         database: 'up',
         redis: 'up',
         marketData: { provider: 'alpaca', feed: 'iex', configured: false },

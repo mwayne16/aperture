@@ -1,7 +1,7 @@
 {
   "name": "@aperture/shared",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Typed contracts shared by the Aperture desktop app and server.",
   "type": "module",
   "exports": {
