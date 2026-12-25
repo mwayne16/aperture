@@ -7,6 +7,7 @@ import {
 import type { FastifyError, FastifyInstance } from 'fastify';
 import { describeDatabaseError, isDatabaseUnavailable } from '../db/errors.js';
 import { ProviderError, type ProviderFailure } from '../marketData/provider.js';
+import { TimeoutError } from '../resilience/withTimeout.js';
 
 /** What a client is told for each provider failure, on top of the provider's own message. */
 const PROVIDER_HINTS: Record<ProviderFailure, string> = {
@@ -54,7 +55,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (error instanceof ApiHttpError) {
       return reply.code(error.status).send(body(error.code, error.message, error.details));
     }
-    if (error.code === 'FST_ERR_HANDLER_TIMEOUT') {
+    if (error instanceof TimeoutError) {
       request.log.warn({ method: request.method, url: request.url }, 'Request took too long');
       return reply
         .code(API_ERROR_STATUS.UNAVAILABLE)

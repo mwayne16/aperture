@@ -2,6 +2,7 @@ import type { ApiErrorDetail } from '@aperture/shared/errors';
 import { normalizeSymbol, validateSymbolForWatchlist } from '@aperture/shared/symbols';
 import type { Watchlist } from '@aperture/shared/watchlist';
 import type { DataSource, EntityManager } from 'typeorm';
+import { saveInTime } from '../db/saveInTime.js';
 import { nextUpdatedAt } from '../db/updatedAt.js';
 import { ApiHttpError, validationError } from '../http/errors.js';
 import { WATCHLIST_ID, WatchlistEntity, WatchlistSymbolEntity } from './watchlistEntities.js';
@@ -15,16 +16,22 @@ export class WatchlistService {
   private readonly dataSource: DataSource;
   private readonly now: () => Date;
   private readonly onChange: () => void;
+  private readonly saveLimitMs: number;
 
-  /** `onChange` runs after each committed change, e.g. so live prices follow the watchlist. */
+  /**
+   * `onChange` runs after each committed change, e.g. so live prices follow the watchlist. A change that takes
+   * longer than `saveLimitMs` is undone.
+   */
   constructor(
     dataSource: DataSource,
     now: () => Date = () => new Date(),
     onChange: () => void = () => undefined,
+    saveLimitMs = Infinity,
   ) {
     this.dataSource = dataSource;
     this.now = now;
     this.onChange = onChange;
+    this.saveLimitMs = saveLimitMs;
   }
 
   get(): Promise<Watchlist> {
@@ -80,7 +87,7 @@ export class WatchlistService {
   private async change(
     apply: (manager: EntityManager, symbols: readonly string[]) => Promise<void>,
   ): Promise<Watchlist> {
-    const updated = await this.dataSource.transaction(async (manager) => {
+    const updated = await saveInTime(this.dataSource, this.saveLimitMs, async (manager) => {
       const watchlist = await manager.findOne(WatchlistEntity, {
         where: { id: WATCHLIST_ID },
         lock: { mode: 'pessimistic_write' },

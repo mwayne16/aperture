@@ -1,4 +1,4 @@
-import type { AlertEventList, PriceAlert } from '@aperture/shared/alerts';
+import type { AlertEventList, AlertList, PriceAlert } from '@aperture/shared/alerts';
 import type { ApiErrorBody } from '@aperture/shared/errors';
 import type { HealthResponse } from '@aperture/shared/health';
 import type { NewsList } from '@aperture/shared/news';
@@ -24,12 +24,46 @@ let dataSource: DataSource;
 let provider: FakeProvider;
 let app: FastifyInstance;
 let client: RealtimeTestClient;
+let serverUrl: string;
 let logged: string[];
 let tradeTime: number;
 
 const get = (url: string) => app.inject({ method: 'GET', url });
 const addSymbol = (symbol: string) =>
   app.inject({ method: 'POST', url: '/watchlist/symbols', payload: { symbol } });
+
+const createAlert = (symbol: string, targetPrice: number) =>
+  app.inject({
+    method: 'POST',
+    url: '/alerts',
+    payload: { symbol, condition: 'above', targetPrice, tag: 'buy' },
+  });
+
+/**
+ * Sends a real HTTP request. Requests from `inject` don't close once their body has been read, so they can't
+ * show a time limit that ends there.
+ */
+const send = (method: string, path: string, body?: object) =>
+  fetch(`${serverUrl}${path}`, {
+    method,
+    ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+
+/** Waits until no query or transaction runs, including those whose request was already answered. */
+async function databaseIdle(): Promise<void> {
+  const { master: pool } = dataSource.driver as unknown as {
+    master: { totalCount: number; idleCount: number; waitingCount: number };
+  };
+  await vi.waitFor(
+    () => {
+      expect({ idle: pool.idleCount, waiting: pool.waitingCount }).toEqual({
+        idle: pool.totalCount,
+        waiting: 0,
+      });
+    },
+    { timeout: 5_000 },
+  );
+}
 
 function trade(symbol: string, price: number): void {
   tradeTime += 1_000;
@@ -59,6 +93,7 @@ beforeEach(async () => {
   );
   await app.listen({ host: '127.0.0.1', port: 0 });
   const { port } = app.server.address() as AddressInfo;
+  serverUrl = `http://127.0.0.1:${String(port)}`;
   client = await RealtimeTestClient.open(`ws://127.0.0.1:${String(port)}${REALTIME_PATH}`);
   tradeTime = Date.now();
 });
@@ -111,13 +146,7 @@ describe('while PostgreSQL is down', () => {
   });
 
   it('fires an alert once when its price is still past the target after the outage', async () => {
-    const alert = (
-      await app.inject({
-        method: 'POST',
-        url: '/alerts',
-        payload: { symbol: 'AAPL', condition: 'above', targetPrice: 200, tag: 'buy' },
-      })
-    ).json<PriceAlert>();
+    const alert = (await createAlert('AAPL', 200)).json<PriceAlert>();
     // ** The alert reaches the live prices in the background.
     await vi.waitFor(() => {
       expect(provider.stream?.subscriptions.at(-1)?.stocks).toEqual(['AAPL']);
@@ -156,6 +185,31 @@ describe('while PostgreSQL is frozen', () => {
       expect((await get('/watchlist')).json<Watchlist>().symbols).toEqual(['AAPL']);
     });
     expect((await get('/health')).statusCode).toBe(200);
+  });
+
+  it('answers every change within the time limit, and never saves one that it said had failed', async () => {
+    for (const symbol of ['AAPL', 'MSFT']) await addSymbol(symbol);
+    const alert = (await createAlert('AAPL', 200)).json<PriceAlert>();
+    await databaseIdle();
+
+    proxy.freeze();
+    const started = Date.now();
+    const responses = await Promise.all([
+      send('POST', '/watchlist/symbols', { symbol: 'NVDA' }),
+      send('DELETE', '/watchlist/symbols/AAPL'),
+      send('PUT', '/watchlist/order', { symbols: ['MSFT', 'AAPL'] }),
+      send('POST', '/alerts', { symbol: 'MSFT', condition: 'above', targetPrice: 500, tag: 'buy' }),
+      send('PATCH', `/alerts/${alert.id}`, { targetPrice: 300 }),
+      send('DELETE', `/alerts/${alert.id}`),
+    ]);
+    expect(Date.now() - started).toBeLessThan(REQUEST_TIMEOUT_MS + 1_000);
+    expect(responses.map((response) => response.status)).toEqual([503, 503, 503, 503, 503, 503]);
+
+    await proxy.restore();
+    await databaseIdle();
+    expect((await get('/watchlist')).json<Watchlist>().symbols).toEqual(['AAPL', 'MSFT']);
+    expect((await get('/alerts')).json<AlertList>().alerts).toEqual([alert]);
+    expect((await addSymbol('NVDA')).statusCode).toBe(200);
   });
 });
 
