@@ -32,12 +32,8 @@ An npm-workspaces monorepo:
 npm install
 ```
 
-Electron downloads its runtime during install. If `apps/desktop` can't find Electron afterwards, run the
-download yourself (set `electron_config_cache` first to keep the download off a full system drive):
-
-```bash
-node node_modules/electron/install.js
-```
+The first time you start the app or build its installer, Electron's runtime is downloaded as well (about 150 MB).
+It goes to `%LOCALAPPDATA%\electron` first; set `electron_config_cache` to a folder on another drive if C: is full.
 
 Create your local settings file and fill it in:
 
