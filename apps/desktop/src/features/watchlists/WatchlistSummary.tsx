@@ -5,7 +5,6 @@ import { cx } from '../../components/ui/cx';
 import { useQuotes } from '../../data/quoteStore';
 import { changeDirection, EMPTY_VALUE, formatChange, formatPercent } from '../../lib/format';
 import { sessionView } from '../dashboard/marketGreeting';
-import { marketSession } from '../shell/marketSession';
 import { useNow } from '../shell/useNow';
 import { summarizeQuotes, type Mover } from './summaryModel';
 
@@ -26,16 +25,23 @@ export function WatchlistSummary({ symbols }: { symbols: readonly string[] }) {
         ) : (
           <>
             <span className="watch-summary__value watch-summary__counts">
-              <span className="is-gain">{summary.up} up</span> <span className="is-loss">{summary.down} down</span>
+              <span className="is-gain">{summary.up} up</span>{' '}
+              <span className="is-loss">{summary.down} down</span>
             </span>
             <span className="watch-summary__breadth" aria-hidden="true">
-              {summary.up > 0 && <span className="watch-summary__bar is-gain" style={{ flexGrow: summary.up }} />}
+              {summary.up > 0 && (
+                <span className="watch-summary__bar is-gain" style={{ flexGrow: summary.up }} />
+              )}
               {summary.unchanged > 0 && (
                 <span className="watch-summary__bar is-muted" style={{ flexGrow: summary.unchanged }} />
               )}
-              {summary.down > 0 && <span className="watch-summary__bar is-loss" style={{ flexGrow: summary.down }} />}
+              {summary.down > 0 && (
+                <span className="watch-summary__bar is-loss" style={{ flexGrow: summary.down }} />
+              )}
             </span>
-            {summary.unchanged > 0 && <span className="watch-summary__detail">{summary.unchanged} unchanged</span>}
+            {summary.unchanged > 0 && (
+              <span className="watch-summary__detail">{summary.unchanged} unchanged</span>
+            )}
           </>
         )}
       </Tile>
@@ -69,7 +75,9 @@ function MoverTile({ label, mover }: { label: string; mover: Mover | null }) {
       <Link href={paths.symbol(mover.symbol)} className="watch-summary__value watch-summary__symbol">
         {mover.symbol}
       </Link>
-      <span className={cx('watch-summary__detail num', direction > 0 && 'is-gain', direction < 0 && 'is-loss')}>
+      <span
+        className={cx('watch-summary__detail num', direction > 0 && 'is-gain', direction < 0 && 'is-loss')}
+      >
         {formatChange(mover.change, mover.last)} · {formatPercent(mover.changePct)}
       </span>
     </Tile>
@@ -78,7 +86,7 @@ function MoverTile({ label, mover }: { label: string; mover: Mover | null }) {
 
 /** The US equity session. It ticks every second on its own, so the other tiles don't re-render. */
 function SessionTile() {
-  const session = sessionView(marketSession(useNow()));
+  const session = sessionView(useNow());
   return (
     <Tile label="Market session">
       <span className="watch-summary__value">{session.label}</span>

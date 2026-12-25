@@ -1,7 +1,6 @@
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { formatClock } from '../../lib/format';
-import { marketSession } from '../shell/marketSession';
 import { useNow } from '../shell/useNow';
 import { formatMarketDate, greetingFor, sessionView } from './marketGreeting';
 
@@ -11,7 +10,7 @@ import { formatMarketDate, greetingFor, sessionView } from './marketGreeting';
  */
 export function DashboardHeader() {
   const now = useNow();
-  const session = sessionView(marketSession(now));
+  const session = sessionView(now);
   return (
     <PageHeader
       title={greetingFor(new Date(now))}
