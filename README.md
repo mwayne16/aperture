@@ -241,9 +241,10 @@ app doesn't need this.
 Market data sits behind a provider interface (`apps/server/src/marketData/provider.ts`). Alpaca is the
 first adapter; another source means a new adapter and a change to `MARKET_DATA_PROVIDER`.
 
-Alpaca's free plan allows 200 REST calls a minute, one stream connection and 30 live symbols per
-stream, with real-time prices from the IEX exchange only. Aperture caps the watchlist at 30 symbols so
-a full watchlist still streams live, and labels IEX prices as such rather than as consolidated prices.
+Alpaca's free plan allows 200 REST calls a minute and one stream connection with 30 subscriptions, with
+real-time prices from the IEX exchange only. A symbol's trades take one subscription and its bid and ask
+another. Aperture caps the watchlist at 30 symbols so a full watchlist still gets live prices, and labels
+IEX prices as such rather than as consolidated prices.
 
 To connect Alpaca, create a free account at alpaca.markets, open the **paper-trading** dashboard, generate
 API keys and put them in `.env` as `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY`. Paper keys read the same
@@ -277,10 +278,10 @@ How the server uses the free plan:
 Live prices:
 
 - The server keeps one stream connection for stocks and ETFs and one for crypto, each opened when it first
-  has symbols. The watchlist always streams (it holds at most 30 symbols, the per-connection limit); spare
-  room goes to the open stock page, then to symbols of enabled alerts.
-- Symbols that don't fit, or whose connection is down, are polled: one batched snapshot request every 15
-  seconds. Streamed symbols also get a snapshot once a minute for the day's volume, range and previous close.
+  has symbols. The watchlist's prices always stream (it holds at most 30 symbols, the per-connection limit);
+  spare room goes to the open stock page with its bid and ask, then to symbols of enabled alerts.
+- What doesn't fit, or whose connection is down, is polled: one batched snapshot request every 15 seconds.
+  Streamed symbols also get a snapshot once a minute for the day's volume, range and previous close.
 - A symbol counts as streamed only after Alpaca confirms the subscription; anything Alpaca refuses stays
   polled. `/quotes` serves current live values directly and fetches the rest.
 - After a drop, a connection retries 10 times with backoff (1 s doubling to 64 s). If it still can't connect,

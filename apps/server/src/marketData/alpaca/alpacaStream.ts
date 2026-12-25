@@ -1,5 +1,11 @@
 import { streaming, type MarketDataClient } from '@alpacahq/alpaca-trade-api';
-import type { MarketStream, StreamChannel, StreamHandlers, StreamStatus } from '../provider.js';
+import type {
+  MarketStream,
+  StreamChannel,
+  StreamHandlers,
+  StreamStatus,
+  Subscriptions,
+} from '../provider.js';
 import { normalizeQuote, normalizeTrade } from './alpacaPayloads.js';
 
 /** Reconnect attempts after a drop before a channel stops trying (the server retries it later). */
@@ -52,6 +58,11 @@ const FAILURES: Record<string, Failure> = {
   },
 };
 
+const without = (symbols: readonly string[], others: readonly string[]) => {
+  const excluded = new Set(others);
+  return symbols.filter((symbol) => !excluded.has(symbol));
+};
+
 /** Errors about a single message, which leave the connection itself working. */
 const MESSAGE_ERROR = /^failed to (decode|process) message/;
 
@@ -59,7 +70,8 @@ type Client = streaming.StockDataStream | streaming.CryptoDataStream;
 
 interface Connection {
   client: Client;
-  symbols: string[];
+  /** What was last asked for. */
+  wanted: Subscriptions;
   attempt: number;
   failure: Failure | null;
   closing: boolean;
@@ -116,7 +128,13 @@ export function openAlpacaStream(options: AlpacaStreamOptions): MarketStream {
       channel === 'stocks'
         ? options.data.stockStream({ ...settings, feed: options.feed })
         : options.data.cryptoStream(settings);
-    const connection: Connection = { client, symbols: [], attempt: 0, failure: null, closing: false };
+    const connection: Connection = {
+      client,
+      wanted: { trades: [], quotes: [] },
+      attempt: 0,
+      failure: null,
+      closing: false,
+    };
 
     client.onTrade((raw) => {
       const trade = normalizeTrade(raw);
@@ -126,12 +144,16 @@ export function openAlpacaStream(options: AlpacaStreamOptions): MarketStream {
       const quote = normalizeQuote(raw);
       if (quote) handlers.onQuote(quote);
     });
-    client.on(streaming.EVENT.SUBSCRIPTION, (subscriptions: Record<string, string[] | undefined>) => {
-      const quotes = new Set(subscriptions.quotes ?? []);
-      handlers.onSubscribed(
-        channel,
-        (subscriptions.trades ?? []).filter((symbol) => quotes.has(symbol)),
-      );
+    client.on(streaming.EVENT.SUBSCRIPTION, ({ trades = [], quotes = [] }: Partial<Subscriptions>) => {
+      handlers.onSubscribed(channel, { trades, quotes });
+      const { wanted } = connection;
+      const complete =
+        without(wanted.trades, trades).length === 0 && without(wanted.quotes, quotes).length === 0;
+      // ** An earlier refusal no longer applies once everything wanted is confirmed.
+      if (connection.failure !== null && complete) {
+        connection.failure = null;
+        report(channel, 'connected', connection);
+      }
     });
     client.onError((message) => {
       if (MESSAGE_ERROR.test(message)) return;
@@ -172,42 +194,42 @@ export function openAlpacaStream(options: AlpacaStreamOptions): MarketStream {
     return connection;
   }
 
-  function subscribe(channel: StreamChannel, wanted: readonly string[]): void {
+  function subscribe(channel: StreamChannel, wanted: Subscriptions): void {
     let connection = connections[channel];
     if (!connection) {
-      if (wanted.length === 0) return;
+      if (wanted.trades.length === 0) return;
       connection = open(channel);
       connections[channel] = connection;
     }
-    const next = new Set(wanted);
-    const current = new Set(connection.symbols);
-    const added = wanted.filter((symbol) => !current.has(symbol));
-    const removed = connection.symbols.filter((symbol) => !next.has(symbol));
-    if (removed.length > 0) {
-      connection.client.unsubscribeFromTrades(removed);
-      connection.client.unsubscribeFromQuotes(removed);
-    }
-    if (added.length > 0) {
-      connection.client.subscribeForTrades(added);
-      connection.client.subscribeForQuotes(added);
-    }
-    connection.symbols = [...wanted];
+    const { client } = connection;
+    connection.wanted = wanted;
+    // ** The SDK corrects its list with every answer, so whatever Alpaca refused is asked for again here.
+    const current = client.getSubscriptions();
+    const newTrades = without(wanted.trades, current.trades);
+    const newQuotes = without(wanted.quotes, current.quotes);
+    const oldTrades = without(current.trades, wanted.trades);
+    const oldQuotes = without(current.quotes, wanted.quotes);
+    // ** Unsubscribe first, so the new subscriptions fit the plan's limit.
+    if (oldTrades.length > 0) client.unsubscribeFromTrades(oldTrades);
+    if (oldQuotes.length > 0) client.unsubscribeFromQuotes(oldQuotes);
+    if (newTrades.length > 0) client.subscribeForTrades(newTrades);
+    if (newQuotes.length > 0) client.subscribeForQuotes(newQuotes);
     // ** A channel that gave up while it had nothing to stream would otherwise stay down once symbols return.
-    const stopped = connection.client.getState() === streaming.STATE.DISCONNECTED;
-    if (stopped && added.length > 0 && !connection.closing && connection.failure?.retryable !== false) {
-      connection.client.connect();
+    const stopped = client.getState() === streaming.STATE.DISCONNECTED;
+    if (stopped && newTrades.length > 0 && !connection.closing && connection.failure?.retryable !== false) {
+      client.connect();
     }
   }
 
   return {
-    setSymbols(symbols) {
-      subscribe('stocks', symbols.stocks);
-      subscribe('crypto', symbols.crypto);
+    setSubscriptions(wanted) {
+      subscribe('stocks', wanted.stocks);
+      subscribe('crypto', wanted.crypto);
     },
     reconnect() {
       for (const connection of Object.values(connections)) {
-        if (connection.client.getState() !== streaming.STATE.DISCONNECTED || connection.symbols.length === 0)
-          continue;
+        const stopped = connection.client.getState() === streaming.STATE.DISCONNECTED;
+        if (!stopped || connection.wanted.trades.length === 0) continue;
         connection.failure = null;
         connection.closing = false;
         connection.client.connect();

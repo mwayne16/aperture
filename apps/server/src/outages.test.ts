@@ -128,13 +128,13 @@ describe('while PostgreSQL is down', () => {
   it('still streams prices for a symbol opened during the outage, and serves news', async () => {
     await addSymbol('AAPL');
     await vi.waitFor(() => {
-      expect(provider.stream?.subscriptions.at(-1)?.stocks).toEqual(['AAPL']);
+      expect(provider.stream?.subscriptions.at(-1)?.stocks.trades).toEqual(['AAPL']);
     });
     await proxy.cut();
 
     client.send({ type: 'subscribe', symbols: ['NVDA'] });
     await vi.waitFor(() => {
-      expect(provider.stream?.subscriptions.at(-1)?.stocks).toEqual(['AAPL', 'NVDA']);
+      expect(provider.stream?.subscriptions.at(-1)?.stocks.trades).toEqual(['AAPL', 'NVDA']);
     });
     await vi.waitFor(() => {
       expect(client.all('quotes').flatMap((m) => m.quotes)).toContainEqual(
@@ -149,7 +149,7 @@ describe('while PostgreSQL is down', () => {
     const alert = (await createAlert('AAPL', 200)).json<PriceAlert>();
     // ** The alert reaches the live prices in the background.
     await vi.waitFor(() => {
-      expect(provider.stream?.subscriptions.at(-1)?.stocks).toEqual(['AAPL']);
+      expect(provider.stream?.subscriptions.at(-1)?.stocks.trades).toEqual(['AAPL']);
     });
     await proxy.cut();
     for (const price of [201, 202, 203]) {
@@ -233,12 +233,12 @@ it('picks up saved symbols it could not read when the server started', async () 
     app = buildApp({ config: testConfig, dataSource, marketData: provider }, { logger: false });
     await app.listen({ host: '127.0.0.1', port: 0 });
     await vi.waitFor(() => {
-      expect(provider.stream?.subscriptions).toEqual([{ stocks: [], crypto: [] }]);
+      expect(provider.stream?.subscriptions.map(({ stocks }) => stocks.trades)).toEqual([[]]);
     });
     await proxy.restore();
     vi.advanceTimersByTime(POLL_INTERVAL_MS);
     await vi.waitFor(() => {
-      expect(provider.stream?.subscriptions.at(-1)?.stocks).toEqual(['AAPL']);
+      expect(provider.stream?.subscriptions.at(-1)?.stocks.trades).toEqual(['AAPL']);
     });
   } finally {
     vi.useRealTimers();

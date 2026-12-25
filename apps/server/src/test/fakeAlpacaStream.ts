@@ -17,8 +17,8 @@ export class FakeAlpacaStream {
   connections = 0;
   /** How to answer a client's auth message: accept it, or send this error (and close the connection). */
   authReply: 'ok' | { code: number; msg: string } = 'ok';
-  /** When set, a subscription that would exceed it is refused with error 405. */
-  symbolLimit: number | null = null;
+  /** When set, a request that takes trades and quotes together past it is refused with error 405, as Alpaca does. */
+  subscriptionLimit: number | null = null;
 
   private readonly server: WebSocketServer;
   private readonly sockets = new Set<WebSocket>();
@@ -95,9 +95,9 @@ export class FakeAlpacaStream {
     if (!adding && message.action !== 'unsubscribe') return;
     const wanted = (channel: Channel) =>
       Array.isArray(message[channel]) ? (message[channel] as string[]) : [];
-    if (adding && this.symbolLimit !== null) {
-      const total = new Set([...this.subscribed.trades, ...wanted('trades')]).size;
-      if (total > this.symbolLimit) {
+    if (adding && this.subscriptionLimit !== null) {
+      const after = (channel: Channel) => new Set([...this.subscribed[channel], ...wanted(channel)]).size;
+      if (after('trades') + after('quotes') > this.subscriptionLimit) {
         this.sendTo(socket, [{ T: 'error', code: 405, msg: 'symbol limit exceeded' }]);
         return;
       }
