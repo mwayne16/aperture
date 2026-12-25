@@ -8,6 +8,7 @@ import { AlertService } from './alerts/alertService.js';
 import { marketDataConfigured, marketDataFeed, type AppConfig } from './config/appConfig.js';
 import { registerErrorHandling } from './http/errors.js';
 import { registerOriginPolicy } from './http/origins.js';
+import { limitRequestTime } from './http/requestLimit.js';
 import { LiveMarketData } from './marketData/liveMarketData.js';
 import { registerMarketDataRoutes } from './marketData/marketDataRoutes.js';
 import { MarketDataService } from './marketData/marketDataService.js';
@@ -30,6 +31,8 @@ const VERSION = (
 
 /** Shorter than the app's own limit, so it hears why a request failed instead of giving up first. */
 const REQUEST_TIMEOUT_MS = 18_000;
+/** The share of that time a change may take. A slower one is undone, so it can't be saved after its answer. */
+const SAVE_SHARE = 0.8;
 /** A health check must answer even when the database is frozen. */
 const HEALTH_TIMEOUT_MS = 2_000;
 
@@ -90,10 +93,10 @@ export function buildApp(
           ...(logStream && { stream: logStream }),
         }
       : false,
-    handlerTimeout: requestTimeoutMs,
   });
   registerErrorHandling(app);
   registerOriginPolicy(app);
+  limitRequestTime(app, requestTimeoutMs);
 
   app.get('/health', async (_request, reply) => {
     const up = await databaseReachable(dataSource);
@@ -117,11 +120,17 @@ export function buildApp(
   let live: LiveMarketData | null = null;
   let monitor: AlertMonitor | null = null;
   let hub: RealtimeHub | null = null;
-  const watchlist = new WatchlistService(dataSource, undefined, () => void live?.refresh());
-  const alerts = new AlertService(dataSource, undefined, () => {
-    void live?.refresh();
-    void monitor?.reload();
-  });
+  const saveLimitMs = requestTimeoutMs * SAVE_SHARE;
+  const watchlist = new WatchlistService(dataSource, undefined, () => void live?.refresh(), saveLimitMs);
+  const alerts = new AlertService(
+    dataSource,
+    undefined,
+    () => {
+      void live?.refresh();
+      void monitor?.reload();
+    },
+    saveLimitMs,
+  );
   const watchedSymbols = lastKnownSymbols(
     'the watchlist',
     async () => (await watchlist.get()).symbols,

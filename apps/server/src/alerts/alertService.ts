@@ -3,6 +3,7 @@ import type { AlertEvent, PriceAlert } from '@aperture/shared/alerts';
 import { normalizeSymbol } from '@aperture/shared/symbols';
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
+import { saveInTime } from '../db/saveInTime.js';
 import { nextUpdatedAt } from '../db/updatedAt.js';
 import { ApiHttpError } from '../http/errors.js';
 import type { CreateAlertBody, UpdateAlertBody } from './alertDtos.js';
@@ -17,16 +18,22 @@ export class AlertService {
   private readonly dataSource: DataSource;
   private readonly now: () => Date;
   private readonly onChange: () => void;
+  private readonly saveLimitMs: number;
 
-  /** `onChange` runs after each committed change, e.g. so live prices follow enabled alerts. */
+  /**
+   * `onChange` runs after each committed change, e.g. so live prices follow enabled alerts. A change that takes
+   * longer than `saveLimitMs` is undone.
+   */
   constructor(
     dataSource: DataSource,
     now: () => Date = () => new Date(),
     onChange: () => void = () => undefined,
+    saveLimitMs = Infinity,
   ) {
     this.dataSource = dataSource;
     this.now = now;
     this.onChange = onChange;
+    this.saveLimitMs = saveLimitMs;
   }
 
   /** Oldest first. */
@@ -54,7 +61,7 @@ export class AlertService {
       lastTriggeredPrice: null,
       triggerCount: 0,
     });
-    await this.dataSource.manager.insert(AlertEntity, alert);
+    await saveInTime(this.dataSource, this.saveLimitMs, (manager) => manager.insert(AlertEntity, alert));
     this.onChange();
     return toPriceAlert(alert);
   }
@@ -64,7 +71,7 @@ export class AlertService {
    * disabled alert, re-arms it. A request that changes nothing leaves updatedAt alone.
    */
   async update(id: string, input: UpdateAlertBody): Promise<PriceAlert> {
-    const updated = await this.dataSource.transaction(async (manager) => {
+    const updated = await saveInTime(this.dataSource, this.saveLimitMs, async (manager) => {
       const current = await manager.findOne(AlertEntity, {
         where: { id },
         lock: { mode: 'pessimistic_write' },
@@ -106,8 +113,10 @@ export class AlertService {
 
   /** Rejects with NOT_FOUND when no alert has this id. */
   async delete(id: string): Promise<void> {
-    const result = await this.dataSource.manager.delete(AlertEntity, id);
-    if (result.affected === 0) throw notFound();
+    await saveInTime(this.dataSource, this.saveLimitMs, async (manager) => {
+      const result = await manager.delete(AlertEntity, id);
+      if (result.affected === 0) throw notFound();
+    });
     this.onChange();
   }
 }
