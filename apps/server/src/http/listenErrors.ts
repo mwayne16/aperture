@@ -3,8 +3,8 @@ export function describeListenError(error: unknown, host: string, port: number):
   const { code, message } = error as NodeJS.ErrnoException;
   if (code === 'EADDRINUSE') {
     return (
-      `Port ${String(port)} is already in use, probably by another copy of this server. Stop that one, or set ` +
-      'SERVER_PORT in .env to a free port.'
+      `Port ${String(port)} is already in use, probably by another copy of this server. Stop that one (in Docker: ` +
+      'docker compose stop server), or set SERVER_PORT in .env to a free port.'
     );
   }
   // ** Windows reserves blocks of ports for Hyper-V and Docker, and refuses them even when nothing uses them.

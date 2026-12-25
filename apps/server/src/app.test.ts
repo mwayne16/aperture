@@ -67,7 +67,24 @@ describe('GET /health', () => {
   it('answers 503 while the database is down', async () => {
     const response = await app.inject({ method: 'GET', url: '/health' });
     expect(response.statusCode).toBe(503);
-    expect(response.json<HealthResponse>()).toMatchObject({ status: 'unavailable', database: 'down', redis: 'down' });
+    expect(response.json<HealthResponse>()).toMatchObject({
+      status: 'unavailable',
+      database: 'down',
+      redis: 'down',
+    });
+  });
+
+  it('stays out of the log, because Docker asks every 30 seconds', async () => {
+    const lines: string[] = [];
+    const logged = buildApp(
+      { config: testConfig, dataSource: closedDataSource, marketData: null },
+      { logStream: { write: (line) => lines.push(line) } },
+    );
+    await logged.inject({ method: 'GET', url: '/health' });
+    await logged.inject({ method: 'GET', url: '/elsewhere' });
+    await logged.close();
+    expect(lines.join('')).toContain('/elsewhere');
+    expect(lines.join('')).not.toContain('/health');
   });
 });
 

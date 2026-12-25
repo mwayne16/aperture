@@ -65,7 +65,7 @@ try {
 } catch (error) {
   app.log.fatal(
     `Could not open the database: ${describeDatabaseError(error)}. Check that PostgreSQL is running ` +
-      '(docker compose up -d) and that DATABASE_URL matches the credentials in .env.',
+      '(docker compose up -d) and that .env has the password it was created with.',
   );
   process.exit(1);
 }
@@ -79,6 +79,6 @@ try {
 app.log.info(describeConfig(config));
 if (marketData === null) {
   app.log.warn(
-    'Market data is off: set ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env (paper-trading keys), then restart.',
+    'Market data is off: set ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env (paper-trading keys), then start the server again.',
   );
 }

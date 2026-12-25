@@ -28,3 +28,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # The server the way people run it: built into its image and started with PostgreSQL and Redis. Waits
+      # until its health check passes.
+      - run: docker compose up --detach --wait --wait-timeout 180 || { docker compose logs server; exit 1; }
+        env:
+          POSTGRES_PASSWORD: only-for-this-check

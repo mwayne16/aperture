@@ -11,7 +11,8 @@ import { TimeoutError } from '../resilience/withTimeout.js';
 
 /** What a client is told for each provider failure, on top of the provider's own message. */
 const PROVIDER_HINTS: Record<ProviderFailure, string> = {
-  credentials: 'Check ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env, then restart the server.',
+  credentials:
+    'Check ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env, then start the server again (docker compose up -d).',
   entitlement: '',
   rate_limited: 'Try again in a minute.',
   unavailable: 'Try again shortly.',

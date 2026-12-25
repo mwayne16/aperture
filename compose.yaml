@@ -1,9 +1,56 @@
-# Local development infrastructure. The Electron app and the Node backend run on the host and reach
-# these services through ports bound to 127.0.0.1 only. Settings come from the untracked .env file
-# (see .env.example).
+# Everything the app needs: the server, its database and its cache. Every port is bound to 127.0.0.1, so only
+# this computer can reach them. Settings come from the untracked .env file (see .env.example).
+#
+# For development, `npm run dev` stops the server below and runs it from source instead.
 name: aperture
 
 services:
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    # Rebuild on every `up`, so the container always runs the current code. Without changes that takes seconds.
+    pull_policy: build
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Lets connections into the container. The port mapping below decides who can use it.
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 4100
+      DATABASE_URL: postgres://${POSTGRES_USER:-aperture}@postgres:5432/${POSTGRES_DB:-aperture}
+      # Kept out of the URL, where special characters in a password would need escaping.
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      REDIS_URL: redis://redis:6379
+      # Taken from .env when they are set there.
+      LOG_LEVEL:
+      MARKET_DATA_PROVIDER:
+      ALPACA_DATA_FEED:
+      ALPACA_API_KEY_ID:
+      ALPACA_API_SECRET_KEY:
+    ports:
+      - '127.0.0.1:${SERVER_PORT:-4100}:4100'
+    # The server only needs the network, so the container can't write files or gain rights.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4100/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    # The server logs every request and may run for months.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
   postgres:
     image: postgres:18.7-alpine
     restart: unless-stopped

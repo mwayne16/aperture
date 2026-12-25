@@ -16,7 +16,7 @@ import {
 import type { NewsSource } from './newsSource.js';
 
 const NOT_CONFIGURED =
-  "News isn't set up. Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env, then restart the server.";
+  "News isn't set up. Add ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY to .env, then start the server again (docker compose up -d).";
 
 /** The feed's pools are fetched again this often, so requests always find them cached. */
 export const REFRESH_INTERVAL_MS = 3 * 60_000;

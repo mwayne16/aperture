@@ -1,0 +1,12 @@
+# The server image gets only the files listed here, so .env and its secrets can't end up in it.
+*
+!package.json
+!package-lock.json
+!apps/desktop/package.json
+!apps/server
+!packages/shared
+
+# Built again inside the image. A leftover .tsbuildinfo would make tsc skip that.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
