@@ -34,16 +34,16 @@ export function rememberTrigger(event: AlertEvent): void {
 /**
  * Loads the server's trigger history, and adds the triggers from while the app was closed or offline to the
  * notification inbox. The first run on a device adds none, so an old history doesn't fill the inbox.
- * Never rejects: a failed load is tried again on the next reconnect.
+ * Never rejects: resolves to false when the history couldn't be loaded.
  */
-export async function syncTriggers(): Promise<void> {
+export async function syncTriggers(): Promise<boolean> {
   // ** Read before asking, because a trigger that arrives meanwhile moves it past the missed ones.
   const since = lastSeen();
   let events: AlertEvent[];
   try {
     events = await api.listAlertEvents();
   } catch {
-    return;
+    return false;
   }
   useAlertStore.getState().mergeEvents(events);
   if (since !== null) {
@@ -52,4 +52,5 @@ export async function syncTriggers(): Promise<void> {
     }
   }
   rememberSeen(Math.max(0, ...events.map(triggerTime)));
+  return true;
 }

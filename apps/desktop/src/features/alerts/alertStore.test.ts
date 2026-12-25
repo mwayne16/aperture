@@ -178,6 +178,20 @@ describe('create and update', () => {
   });
 });
 
+it('shows an alert the server saved without managing to answer', async () => {
+  await loaded();
+  const create = api.createAlert.bind(api);
+  vi.spyOn(api, 'createAlert').mockImplementation(async (input) => {
+    await create(input);
+    throw new ApiError('UNAVAILABLE', 'The Aperture server took too long to answer.', 503);
+  });
+  const request = store().create({ symbol: 'AMD', condition: 'above', targetPrice: 999, tag: 'buy' });
+  await expect(request).rejects.toThrow('took too long');
+  await vi.waitFor(() => {
+    expect(store().alerts.map((a) => a.symbol)).toContain('AMD');
+  });
+});
+
 describe('setEnabled', () => {
   it('shows the change at once and keeps the server copy afterwards', async () => {
     await loaded();

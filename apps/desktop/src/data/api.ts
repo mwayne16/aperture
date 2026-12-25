@@ -94,3 +94,8 @@ export class ApiError extends Error {
 export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
+
+/** True when the server or its database gave no answer. A write that fails this way may still have been saved. */
+export function isUnavailable(value: unknown): boolean {
+  return isApiError(value) && value.code === 'UNAVAILABLE';
+}

@@ -1,7 +1,7 @@
 import type { ChartRange, HistoryResult } from '@aperture/shared/marketData';
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../../data/api';
-import { useRetryOnReconnect } from '../../data/useRetryOnReconnect';
+import { useRetryOnRecovery } from '../../data/recovery';
 import { historyCache, historyTtlMs, isAbortError } from './historyCache';
 
 export type HistoryView =
@@ -69,7 +69,7 @@ export function useHistory(symbol: string, range: ChartRange): { view: HistoryVi
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);
   }, []);
-  useRetryOnReconnect(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
+  useRetryOnRecovery(settled?.requestKey === requestKey && settled.view.status === 'error', retry);
 
   if (settled?.requestKey === requestKey) return { view: settled.view, retry };
   const cached = historyCache.peek(symbol, range);
